@@ -108,6 +108,8 @@ function dibujarMenu() {
   texto("Un juego de Eloy Studios", W / 2, H * 0.12 + (vertical ? 34 : 44) * s, 16 * s, "#a08a60", "center", false);
   const yb = H * 0.6;
   // JUGAR (partida libre) y HISTORIA (las cinco noches): uno al lado del otro; en el movil, uno encima del otro
+  // Si dejaste una partida a medias en este dispositivo: CONTINUAR y Reiniciar (guardado.js)
+  if (!panel) dibujarBotonesGuardado(W / 2 - (vertical ? 110 : 230) * s, yb - (vertical ? 128 : 70) * s, (vertical ? 220 : 460) * s, (vertical ? 56 : 58) * s);
   if (vertical) {
     boton("JUGAR", W / 2 - 110 * s, yb - 62 * s, 220 * s, 52 * s, () => { panel = "dificultad"; });
     boton("HISTORIA", W / 2 - 110 * s, yb, 220 * s, 52 * s, () => { panel = "historia"; });

@@ -83,6 +83,7 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
   eligiendo = false;
   juegoElegido = null;
   dificultad = dif;
+  borrarPartidaGuardada();   // empiezas otra: la guardada (si habia) ya no vale
   const d = DIFICULTADES[dif];
   // La moneda: decide ya quien empieza; la animacion solo lo ensena
   const gana = Math.random() < 0.5 ? "j" : "v";
@@ -140,6 +141,7 @@ function enJuego() { return partida && !partida.terminada; }
 
 function empezarMano() {
   if (!enJuego()) return;
+  guardarPartida();   // cada mano nueva se guarda en el dispositivo (guardado.js)
   const p = partida;
   p.trampaEnMano = false;
   p.apuestaVida = false;
@@ -193,6 +195,7 @@ function perderVida(quien, texto) {
   }
   if (p.vidas[quien] <= 0) {
     p.terminada = true;
+    borrarPartidaGuardada();
     esperas = [];
     despues(2, () => finPartida(otro(quien)));
   }
@@ -228,6 +231,7 @@ function reaccionar(ganador) {
 }
 
 function finPartida(ganador) {
+  borrarPartidaGuardada();   // partida acabada: ya no hay nada que continuar
   esperas = [];
   verReglas = false;
   // Dos jugadores y "a tu medida" no cuentan para estadisticas ni logros

@@ -2,7 +2,8 @@
 //  JUEGO 6: LOS DADOS DEL CUERVO
 //  En tu turno tiras el dado las veces que quieras y vas sumando puntos en el "bote".
 //  Si te plantas, guardas el bote. Si sale la CALAVERA (el 1), pierdes el bote y pasa el turno.
-//  El primero que llega a 12 puntos gana la mano y cobra 2 fichas. (Es un juego de arriesgar o no.)
+//  Hay que llegar JUSTO a 12: si te pasas, pierdes el bote (como en el 21). El que llega cobra 2 fichas.
+//  Si te falta 1 punto, la calavera es lo unico que te salva: el cuervo te lleva justo a 12.
 // =====================================================================
 const META_DADOS = 12;
 const PAGO_DADOS = 2;
@@ -17,7 +18,7 @@ function manoDados() {
   p.empieza = otro(p.empieza);
   p.fase = "turno";
   p.tic = null;
-  avisar(`El primero que llegue a ${META_DADOS} cobra ${PAGO_DADOS} fichas.`);
+  avisar(`Hay que llegar JUSTO a ${META_DADOS}. Si te pasas, pierdes el bote.`);
   if (p.turno === "v") despues(PAUSA_VAQUERO, vaqueroDados);
 }
 
@@ -34,10 +35,17 @@ function tirarDado(quien) {
 function resolverDado(quien, valor) {
   const p = partida;
   if (!enJuego()) return;
+  const falta = META_DADOS - p.puntos[quien] - p.bote;
+  if (valor === 1 && falta === 1) {   // a 1 de la meta, la calavera te lleva justo a 12
+    p.bote += 1;
+    ganaDados(quien, "¡La calavera te lleva justo a 12!", "La calavera lleva al vaquero justo a 12.");
+    return;
+  }
   if (valor === 1) {
     // Pesadilla: al vaquero le sale calavera... y gira el dado con el dedo. ¡Pillale!
     if (quien === "v" && puedeHacerTrampa() && Math.random() < 0.5) {
-      hacerTrampa(() => { p.dado = { valor: 6, t: tiempoTotal - DUR_DADO, quien }; resolverDado("v", 6); });
+      const bueno = Math.min(6, falta);   // gira el dado justo al numero que le conviene
+      hacerTrampa(() => { p.dado = { valor: bueno, t: tiempoTotal - DUR_DADO, quien }; resolverDado("v", bueno); });
       return;
     }
     p.bote = 0;
@@ -47,19 +55,32 @@ function resolverDado(quien, valor) {
     pasarTurnoDados(quien);
     return;
   }
-  p.bote += valor;
-  if (p.puntos[quien] + p.bote >= META_DADOS) {   // ¡llega a la meta!
-    p.puntos[quien] += p.bote;
+  if (valor > falta) {   // ¡te pasas! como en el 21: adios bote
     p.bote = 0;
-    p.fase = "fin";
-    pagarMano(otro(quien), PAGO_DADOS, quien === "j" ? `¡Llegas a ${META_DADOS}!` : `El vaquero llega a ${META_DADOS}.`);
-    reaccionar(quien);
-    siguienteMano();
+    p.fase = "calavera";
+    avisar(quien === "j" ? `¡Sale un ${valor}! Te pasas de ${META_DADOS} y pierdes el bote.` : `El vaquero saca un ${valor} y se pasa. Pierde su bote.`);
+    if (quien === "v") comentar(azar(["Me he pasado. Maldita sea.", "Demasiada suerte también es mala suerte.", "Grrr..."]));
+    pasarTurnoDados(quien);
+    return;
+  }
+  p.bote += valor;
+  if (p.puntos[quien] + p.bote === META_DADOS) {   // ¡justo en la meta!
+    ganaDados(quien, `¡Justo ${META_DADOS}!`, `El vaquero llega justo a ${META_DADOS}.`);
     return;
   }
   p.fase = "turno";
   if (quien === "v") ticDados();
   if (quien === "v") despues(PAUSA_VAQUERO * 0.8, vaqueroDados);
+}
+
+function ganaDados(quien, textoJ, textoV) {
+  const p = partida;
+  p.puntos[quien] += p.bote;
+  p.bote = 0;
+  p.fase = "fin";
+  pagarMano(otro(quien), PAGO_DADOS, quien === "j" ? textoJ : textoV);
+  reaccionar(quien);
+  siguienteMano();
 }
 
 function plantarseDados(quien) {
@@ -95,10 +116,13 @@ function vaqueroDados() {
   const p = partida;
   if (!enJuego() || p.fase !== "turno" || p.turno !== "v" || p.trampa) return;
   const falta = META_DADOS - p.puntos.v;
-  let limite = { facil: 4, normal: 6, pesadilla: 8 }[dificultad] || 6;
+  let limite = { facil: 3, normal: 6, pesadilla: 99 }[dificultad] || 6;   // en Pesadilla apura hasta el final
   if (p.puntos.j >= META_DADOS - (dificultad === "pesadilla" ? 4 : 3)) limite = 99;    // si tu estas a punto de ganar, arriesga todo
   if (seDespista()) limite = 2 + Math.floor(Math.random() * 4);
-  if (p.bote > 0 && p.bote >= Math.min(limite, falta)) plantarseDados("v");
+  // Lo que le faltaria despues de plantarse: si es poco, tirar es casi seguro pasarse
+  const quedaria = falta - p.bote;
+  const arriesgado = quedaria <= (limite === 99 ? 1 : { facil: 5, normal: 2 }[dificultad] || 2);
+  if (p.bote > 0 && (p.bote >= Math.min(limite, falta) || arriesgado)) plantarseDados("v");
   else tirarDado("v");
 }
 
@@ -145,7 +169,8 @@ function dibujarMesaDados(g) {
   // Botones y textos
   const tuTurno = turnoJ && p.turno === "j" && p.fase === "turno";
   if (p.turno === "j" && (p.fase === "turno" || p.fase === "rodando")) {
-    texto(p.bote ? `Bote: ${p.bote}. ¿Sigues tirando?` : "Tu turno: tira el dado", W / 2, filaBotonesY - 16 * s, 17 * s, "#ffd36b");
+    const falta = META_DADOS - p.puntos.j - p.bote;
+    texto(p.bote ? `Bote: ${p.bote}. Te faltan ${falta} para ${META_DADOS}. ¿Sigues?` : `Tu turno: te faltan ${falta} para ${META_DADOS}`, W / 2, filaBotonesY - 16 * s, 17 * s, "#ffd36b");
     filaBotones([
       { t: "Tirar dado", w: 180 * s, accion: () => tirarDado("j"), activo: tuTurno },
       { t: p.bote ? `Plantarse (+${p.bote})` : "Plantarse", w: 180 * s, accion: () => plantarseDados("j"), activo: tuTurno && p.bote > 0 },

@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.15
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.16
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -156,7 +156,8 @@ const REGLAS = {
     "En tu turno tiras el dado y vas sumando en el BOTE. Puedes tirar las veces que quieras.",
     "PLANTARSE: guardas el bote en tus puntos y pasa el turno.",
     "Si sale la CALAVERA (el 1), pierdes el bote de ese turno y pasa el turno.",
-    "El primero que llega a 12 puntos gana la mano y cobra 2 fichas.",
+    "Hay que llegar JUSTO a 12. Si te pasas, pierdes el bote (como en el 21).",
+    "Si te falta 1, solo la calavera te salva: te lleva justo a 12. El que llega cobra 2 fichas.",
   ],
   memoria: [
     "12 cartas boca abajo: 5 parejas y 2 calaveras. Por turnos, levantáis dos cartas.",
@@ -209,7 +210,8 @@ const EXPLICACION = {
   dados: [
     "Los Dados del Cuervo. Tiras, y lo que sale se suma a tu bote.",
     "Puedes seguir tirando o plantarte y guardarlo. Pero si sale la calavera... adiós bote.",
-    "El primero que llegue a 12, cobra. Es un juego de saber cuándo parar, forastero. Como la vida.",
+    "Hay que llegar justo a 12. Ni uno más: si te pasas, adiós bote. Y si te falta uno... reza por la calavera.",
+    "Es un juego de saber cuándo parar, forastero. Como la vida.",
   ],
   memoria: [
     "Memoria Maldita. Doce cartas boca abajo. Cinco parejas... y dos calaveras.",
