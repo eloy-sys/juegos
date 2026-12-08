@@ -4,6 +4,7 @@
 function actualizar(dt) {
   tiempoTotal += dt;
   tiempoEscena += dt;
+  if (trailer) actualizarTrailer(dt);   // el trailer cambia de plano y juega solo (trailer.js)
 
   if (escena === "intro" && tiempoEscena >= DURACION_INTRO) terminarIntro();
   if (escena === "muerte") actualizarMuerte();

@@ -95,7 +95,7 @@ function dibujarMenu() {
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, hb); ctx.fillRect(0, H - hb, W, hb);
     }
     if (pres.cartel !== undefined) dibujarCartelPresentacion(pres.cartel);
-    texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#555", "right", false);
+    if (!trailer) texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#555", "right", false);
     return;   // durante la presentacion no hay botones
   }
   const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -168,6 +168,10 @@ function dibujarCreditos() {
   if (y < -20 * s) volverAlMenu();   // cuando ha subido todo, vuelve al menu
   texto(`${toca()} para volver al menú`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
   zonas.push({ x: 0, y: 0, w: W, h: H, accion: volverAlMenu });
+  // El trailer: verlo o grabarlo en un video
+  const bw = 170 * s, bh = 40 * s;
+  boton("▶ Ver tráiler", 14 * s, H - bh - 40 * s, bw, bh, () => empezarTrailer(false));
+  if (puedeGrabar()) boton("● Grabar tráiler", 24 * s + bw, H - bh - 40 * s, bw, bh, () => empezarTrailer(true));
 }
 
 // Animacion de despertar: ojos que se abren, parpadeo y vista borrosa que se aclara
@@ -191,7 +195,7 @@ function dibujarIntro() {
     ctx.globalAlpha = 1;
     if (total > letrasIntro) sonido("tecla");   // clic de maquina de escribir
     letrasIntro = total;
-    texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
+    if (!trailer) texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
     return;
   }
   const t = tiempoEscena - INTRO_TEXTO;
@@ -211,7 +215,7 @@ function dibujarIntro() {
   ctx.fillRect(0, 0, W, tapa);
   ctx.fillRect(0, H - tapa, W, tapa);
   if (t < 1.4) texto("...", W / 2, H / 2, 30 * s, "#555");
-  texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
+  if (!trailer) texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
 }
 
 function dibujarFin() {
@@ -469,9 +473,10 @@ function dibujar() {
   if ((escena === "menu" || escena === "fin") && tiempoEscena < 0.6 && finTipo !== "escape") {
     ctx.fillStyle = `rgba(0,0,0,${1 - tiempoEscena / 0.6})`; ctx.fillRect(0, 0, W, H);
   }
-  if (escena !== "muerte" && !(escena === "menu" && !introMenuHecha)) dibujarIconos();
+  if (escena !== "muerte" && !(escena === "menu" && !introMenuHecha) && !trailer) dibujarIconos();
   dibujarAvisoBolsa();
   if (avisosLogro.length) dibujarAvisoLogro();
+  if (trailer) dibujarTrailer();   // rotulos y fundidos del trailer, encima de todo
   // Manita al pasar por encima de algo clicable
   const sobreAlgo = zonas.some((z) => z.w < W && raton.x > z.x && raton.x < z.x + z.w && raton.y > z.y && raton.y < z.y + z.h);
   canvas.style.cursor = sobreAlgo ? "pointer" : "default";

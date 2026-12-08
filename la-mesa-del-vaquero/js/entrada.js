@@ -18,6 +18,7 @@ function puntoAyuda() {
 function procesarClic(e) {
   iniciarAudio();
   raton = { x: e.clientX, y: e.clientY };
+  if (trailer) { pararTrailer(); return; }   // tocar durante el trailer lo para
   // Las zonas se miran primero (asi el boton de sonido funciona siempre)
   for (let i = zonas.length - 1; i >= 0; i--) {
     const z = zonas[i];

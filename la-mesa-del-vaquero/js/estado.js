@@ -25,7 +25,7 @@ try { Object.assign(stats, JSON.parse(localStorage.getItem("vaquero_stats") || "
 // Opciones con sus valores por defecto (si no habia nada guardado)
 stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null, musica: true, letra: 1, palos: "clasicos" }, stats.opciones || {});
 stats.logros = stats.logros || {}; stats.clics = stats.clics || {}; stats.finales = stats.finales || {};
-function guardarStats() { try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
+function guardarStats() { if (typeof trailer !== "undefined" && trailer) return; try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
 
 // Logros. Algunos desbloquean un dorso nuevo para las cartas.
 const LOGROS = [
@@ -70,7 +70,7 @@ function conseguirLogro(id) {
   const l = LOGROS.find((x) => x.id === id);
   avisosLogro.push({ nombre: l.nombre, desc: l.desc, extra: l.dorso ? `Nuevo dorso de cartas: ${DORSOS[l.dorso].nombre} (cámbialo en Opciones)` : "", t: null });
 }
-function guardarSecretos() { try { localStorage.setItem("vaquero_secretos", String(secretosVistos)); } catch (e) {} }
+function guardarSecretos() { if (typeof trailer !== "undefined" && trailer) return; try { localStorage.setItem("vaquero_secretos", String(secretosVistos)); } catch (e) {} }
 let panel = null;           // ventana abierta en el menu: "leyenda", "diario", "logros", "opciones" o null
 let esperas = [];           // cosas que pasaran dentro de un rato: { t, fn }
 let finTipo = "";           // "muerte", "perder" o "escape"
