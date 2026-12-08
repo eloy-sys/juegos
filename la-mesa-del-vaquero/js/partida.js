@@ -199,6 +199,12 @@ function perderVida(quien, texto) {
 // El vaquero reacciona cuando gana o pierde una mano
 // Cuando el vaquero te gana una mano, te cuenta el siguiente secreto de su pasado
 function reaccionar(ganador) {
+  const rv = rivalActual();
+  if (rv) {   // otro rival: sus propias frases (y no cuenta secretos de Jeremias)
+    if (Math.random() < 0.5) ponerGesto(ganador === "v" ? "risa" : "sorpresa");
+    comentar(azar(ganador === "v" ? rv.gana : rv.pierde));
+    return;
+  }
   if (partida && partida.dos) {   // dos jugadores: Jeremias solo mira y comenta
     ponerGesto(Math.random() < 0.5 ? "risa" : "sorpresa");
     comentar(azar(["Je. Buena mano.", "Eso ha dolido.", "Interesante...", "Seguid, seguid. Me encanta mirar.", "Uy, uy, uy."]));

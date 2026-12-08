@@ -2,6 +2,8 @@
 // Texto, botones, cartas, moneda, fichas, calavera...
 function texto(t, x, y, tam, color, alin = "center", negrita = true, maxAncho = null) {
   tam *= stats.opciones.letra || 1;   // opcion "texto grande"
+  const rv = rivalActual();
+  if (rv) t = rivalTexto(t, rv);      // con otro rival, "el vaquero" pasa a ser su nombre
   ctx.font = `${negrita ? "bold " : ""}${tam}px Georgia, serif`;
   ctx.fillStyle = color;
   ctx.textAlign = alin;

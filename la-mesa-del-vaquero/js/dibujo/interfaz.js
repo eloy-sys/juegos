@@ -289,7 +289,7 @@ function dibujarDialogo() {
   ctx.fillStyle = "rgba(10, 6, 3, 0.9)";
   ctx.strokeStyle = "#7a5a30"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 10 * s); ctx.fill(); ctx.stroke();
-  texto("JEREMÍAS CUERVO", x + 20 * s, y + 22 * s, 15 * s, "#d9b26a", "left");
+  texto(rivalActual() ? rivalActual().nombreLargo : "JEREMÍAS CUERVO", x + 20 * s, y + 22 * s, 15 * s, "#d9b26a", "left");
   textoLargo(d.frases[d.i].slice(0, Math.floor(d.letras)), x + 20 * s, y + 52 * s, w - 40 * s, (vertical ? 19 : 20) * s, "#f3e3c0");
   if (Math.floor(tiempoTotal * 2) % 2 === 0) texto("▼", x + w - 22 * s, y + h - 18 * s, 14 * s, "#d9b26a");
 }

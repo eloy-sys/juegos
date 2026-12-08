@@ -13,7 +13,11 @@ function barajar(lista) {
 }
 function despues(segundos, fn) { esperas.push({ t: segundos, fn }); }
 function decir(frases, alTerminar) { dialogo = { frases, i: 0, letras: 0, alTerminar }; }
-function comentar(texto) { bocadillo = { texto, vida: 2.5 + texto.length / 20 }; }   // frases largas duran mas
+function comentar(texto) {
+  const rv = rivalActual();
+  if (rv) texto = rivalTexto(rivalTexto(texto, rv), rv, rv.comentarios);
+  bocadillo = { texto, vida: 2.5 + texto.length / 20 };   // frases largas duran mas
+}
 // ¿Se equivoca el vaquero esta vez? Depende de la dificultad
 function seDespista() { return Math.random() < Math.max(0, DIFICULTADES[dificultad].error + animoVaquero * 0.07); }   // animo: segun le respondiste
 function avisar(texto) { aviso = { texto, vida: 2.6 }; }
@@ -130,7 +134,8 @@ function nombreCorto(c) {
 const DUR_TRAMPA = 1.8;   // segundos que tienes para pillarle
 function puedeHacerTrampa() {
   const p = partida;
-  return dificultad === "pesadilla" && !p.vela && !p.trampaEnMano;
+  const tramposa = rivalActual() && rivalActual().tramposa;   // Clementine hace trampas siempre
+  return (dificultad === "pesadilla" || tramposa) && !p.vela && !p.trampaEnMano;
 }
 // Empieza la trampa: algo brilla en su manga. Si no le pillas a tiempo, "alSalirBien" cambia la carta.
 function hacerTrampa(alSalirBien) {

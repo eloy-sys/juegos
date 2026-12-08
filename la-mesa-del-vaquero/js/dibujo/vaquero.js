@@ -147,6 +147,7 @@ function dibujarVaqueroDeFrente(pres) {
 
   // Panuelo rojo al cuello
   const hy = yT - 165 * s + encorvado;
+  dibujarPeloRival(ropa, cx, hy);   // melena (solo Clementine)
   ctx.fillStyle = ropa.panuelo;
   ctx.beginPath(); ctx.moveTo(cx - 20 * s, hy + 24 * s); ctx.lineTo(cx + 20 * s, hy + 24 * s); ctx.lineTo(cx + 4 * s, hy + 50 * s); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.ellipse(cx, hy + 26 * s, 21 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
@@ -161,13 +162,13 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(cx - 30 * s, hy - 30 * s, 60 * s, 26 * s);
   ctx.restore();
   // Cicatriz encima del ojo izquierdo (recuerdo de la noche de 1887)
-  ctx.strokeStyle = "#8a7d68"; ctx.lineWidth = 2 * s;
+  ctx.strokeStyle = ropa.cicatriz === false ? "rgba(0,0,0,0)" : "#8a7d68"; ctx.lineWidth = 2 * s;
   ctx.beginPath(); ctx.moveTo(cx - 17 * s, hy - 14 * s); ctx.lineTo(cx - 5 * s, hy + 6 * s);
   ctx.moveTo(cx - 14 * s, hy - 6 * s); ctx.lineTo(cx - 9 * s, hy - 8 * s); ctx.moveTo(cx - 11 * s, hy + 1 * s); ctx.lineTo(cx - 6 * s, hy - 1 * s); ctx.stroke();
 
   // Parpadea cada pocos segundos (menos cuando esta loco: ya no parpadea)
   const parpadeo = !loco && (tiempoTotal % 4.3) < 0.13;
-  ctx.shadowColor = enfadado ? "#ff2020" : "#ffe9b0"; ctx.shadowBlur = 8 * s;   // brillo de los ojos
+  ctx.shadowColor = enfadado ? "#ff2020" : ropa.ojos || "#ffe9b0"; ctx.shadowBlur = 8 * s;   // brillo de los ojos
 
   // Ojos (si esta poniendo una cara especial, la dibuja vivo.js y se salta la normal)
   const gst = gestoActual();
@@ -219,7 +220,7 @@ function dibujarVaqueroDeFrente(pres) {
   // La paja en la boca (se mueve como si la mordiera)
   const mordida = Math.sin(tiempoTotal * (loco ? 9 : tic === "nervioso" ? 16 : 2.5)) * 3 * s;   // nervioso: la muerde muy rapido
   ctx.strokeStyle = "#d8b84a"; ctx.lineWidth = 3 * s;
-  ctx.beginPath(); ctx.moveTo(cx + 5 * s, hy + 12 * s); ctx.lineTo(cx + 40 * s, hy + 2 * s + mordida); ctx.stroke();
+  if (ropa.paja !== false) { ctx.beginPath(); ctx.moveTo(cx + 5 * s, hy + 12 * s); ctx.lineTo(cx + 40 * s, hy + 2 * s + mordida); ctx.stroke(); }
 
   // Sombrero vaquero: copa con la parte de arriba hundida y ala que sube por los lados
   const by = hy - 22 * s - m.sombrero;   // altura del ala (sube un poco cuando se lo coloca)

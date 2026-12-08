@@ -51,6 +51,8 @@ const LOGROS = [
   { id: "reto",      nombre: "Reto cumplido",        desc: "Supera un reto del día." },
   { id: "presumido", nombre: "Presumido",            desc: "Cómprale algo a Jeremías en el Baúl." },
   { id: "rico",      nombre: "Bolsillos llenos",     desc: "Junta 100 fichas en tu bolsa." },
+  { id: "clementine", nombre: "La dama del saloon",  desc: "Gánale a Clementine al Póker." },
+  { id: "otrolado",  nombre: "El otro lado",         desc: "Gana la Noche 6 con el sombrero puesto." },
 ];
 // Colores del dorso de las cartas: [fondo, adornos]
 const DORSOS = {
