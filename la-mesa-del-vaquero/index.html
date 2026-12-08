@@ -484,6 +484,7 @@ function sonido(nombre) {
     if (nombre === "trago") { ruido(0.3, 0.08, 600, "lowpass"); setTimeout(() => ruido(0.25, 0.06, 500, "lowpass"), 350); }
     if (nombre === "susto") { ruido(0.6, 0.8, 500, "lowpass"); ruido(0.35, 0.35, 2500); tono(110, 0.9, 0.35, "sawtooth", 50); tono(117, 0.9, 0.3, "sawtooth", 53); tono(1500, 0.45, 0.1, "square", 600); }   // ¡susto!
     if (nombre === "silla") tono(150, 0.6, 0.07, "sawtooth", 85);   // la silla gira y chirria
+    if (nombre === "golpe") { ruido(0.3, 0.7, 260, "lowpass"); tono(65, 0.6, 0.45, "sine", 38); tono(98, 2.2, 0.06, "sawtooth", 92); tono(147, 2.2, 0.05, "triangle", 140); }   // golpe + acorde grave de jefe
   } catch (e) {}
 }
 
@@ -1251,7 +1252,8 @@ function actualizar(dt) {
     const t = tiempoEscena, suena = (clave, momento, nombre) => { if (t >= momento && !sonidosPres[clave]) { sonidosPres[clave] = true; sonido(nombre); } };
     suena("c1", 1.2, "crujido"); suena("c2", 2.2, "crujido"); suena("giro", PRES.giro, "silla");
     if (stats.opciones.susto) suena("susto", PRES.frente, "susto"); else suena("luz", PRES.frente, "crujido");
-    if (t >= PRES.fin) terminarPresentacion();
+    suena("golpe", inicioCartel(), "golpe");                    // ¡PUM! cae el cartel con su nombre
+    if (t >= finPresentacion()) terminarPresentacion();
   }
 
   if (dialogo) {
@@ -2376,8 +2378,8 @@ function dibujarDialogo() {
 }
 
 // ---------- ESCENAS ----------
-// Presentacion del menu: la silla esta de espaldas, se va la luz, se gira... y ¡susto!
-const PRES = { giro: 3.0, medio: 3.3, frente: 3.6, fin: 5.2 };
+// Presentacion del menu: la silla esta de espaldas, se va la luz, se gira, ¡susto! y sale su cartel de jefe
+const PRES = { giro: 3.0, medio: 3.3, frente: 3.6 };   // el final depende de si hay susto: ver finPresentacion()
 let uiDesde = -99;   // cuando termino la presentacion (para que el menu aparezca poco a poco)
 function terminarPresentacion() { introMenuHecha = true; uiDesde = tiempoTotal; }
 function presentacion() {
@@ -2390,10 +2392,51 @@ function presentacion() {
   if (t >= 2.7 && t < PRES.frente) r.oscuro = Math.min(1, (t - 2.7) / 0.2) * 0.88;     // se va la luz mientras gira
   if (stats.opciones.susto && t >= PRES.frente && t < PRES.frente + 0.95) {
     const k = t - PRES.frente;   // la cara se te echa encima y vuelve a su sitio
-    r.susto = true;
+    r.susto = true; r.temblor = true;
     r.zoom = k < 0.1 ? 1 + 2.6 * (k / 0.1) : k < 0.5 ? 3.6 : 3.6 - 2.6 * suave((k - 0.5) / 0.45);
   }
+  // Escena de "presentacion de jefe": franjas negras de cine, la camara se acerca despacio y sale su cartel
+  const c = t - inicioCartel();
+  if (c > -0.4) {
+    r.barras = entre((c + 0.4) / 0.4, 0, 1) * (1 - entre((c - 2.7) / 0.4, 0, 1));   // entran y, al final, se van
+    r.zoom = Math.max(r.zoom, 1 + 0.22 * suave(entre((c + 0.4) / 3, 0, 1)));        // acercamiento lento a la cara
+    r.oscuro = Math.max(r.oscuro, 0.3 * r.barras);                                   // un poco mas oscuro alrededor
+  }
+  if (c >= 0) { r.cartel = c; if (c < 0.25) r.temblor = true; }                        // el cartel cae de golpe y tiembla todo
   return r;
+}
+// El cartel sale antes si no hay susto (sin susto no hay que esperar a que la cara vuelva a su sitio)
+function inicioCartel() { return PRES.frente + (stats.opciones.susto ? 1.15 : 0.5); }
+function finPresentacion() { return inicioCartel() + 3.2; }
+
+// El cartel con su nombre, como cuando aparece el jefe en una pelicula o un videojuego
+function dibujarCartelPresentacion(c) {
+  const entrada = suave(entre(c / 0.18, 0, 1));                 // cae de golpe...
+  const salida = 1 - entre((c - 2.6) / 0.4, 0, 1);               // ...y al final se desvanece
+  const w = Math.min(W * 0.88, 470 * s), h = 118 * s;
+  const cx = W / 2, cy = vertical ? mesaY() + 95 * s : H * 0.76;
+  ctx.save();
+  ctx.globalAlpha = entrada * salida;
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.035);
+  const esc = 1 + (1 - entrada) * 0.9; ctx.scale(esc, esc);
+  // Tablon de madera oscura con borde dorado
+  ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 24 * s; ctx.shadowOffsetY = 8 * s;
+  ctx.fillStyle = "#1c120a"; ctx.fillRect(-w / 2, -h / 2, w, h);
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = "#c9a24a"; ctx.lineWidth = 3 * s; ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.strokeStyle = "rgba(201,162,74,0.45)"; ctx.lineWidth = 1 * s; ctx.strokeRect(-w / 2 + 7 * s, -h / 2 + 7 * s, w - 14 * s, h - 14 * s);
+  // Clavos en las esquinas
+  ctx.fillStyle = "#8a7a60";
+  for (const [px, py] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(px * (w / 2 - 15 * s), py * (h / 2 - 15 * s), 3 * s, 0, Math.PI * 2); ctx.fill(); }
+  // Textos: quien es, su nombre en grande y su apodo
+  texto("EL DUEÑO DE LA MESA", 0, -h / 2 + 26 * s, 13 * s, "#c0392b", "center", true, w - 40 * s);
+  texto("JEREMÍAS CUERVO", 0, 8 * s, (vertical ? 32 : 40) * s, "#f3e3c0", "center", true, w - 40 * s);
+  ctx.strokeStyle = "#c9a24a"; ctx.lineWidth = 1.5 * s;
+  ctx.beginPath(); ctx.moveTo(-w * 0.3, 22 * s); ctx.lineTo(w * 0.3, 22 * s); ctx.stroke();
+  ctx.globalAlpha = entrada * salida * entre((c - 0.5) / 0.4, 0, 1);   // el apodo aparece un poco despues
+  texto("«el Viejo de la Paja»", 0, h / 2 - 20 * s, 16 * s, "#c9ad78", "center", false, w - 40 * s);
+  ctx.restore();
 }
 
 function dibujarMenu() {
@@ -2402,7 +2445,8 @@ function dibujarMenu() {
   ctx.save();
   if (pres && pres.zoom > 1) {
     const fx = W / 2, fy = mesaY() - 165 * s;
-    ctx.translate(fx + (Math.random() - 0.5) * 14 * s, fy + (Math.random() - 0.5) * 14 * s);
+    const tiembla = pres.temblor ? 14 * s : 0;   // solo tiembla en el susto y cuando cae el cartel
+    ctx.translate(fx + (Math.random() - 0.5) * tiembla, fy + (Math.random() - 0.5) * tiembla);
     ctx.scale(pres.zoom, pres.zoom); ctx.translate(-fx, -fy);
   }
   dibujarHabitacion();
@@ -2410,6 +2454,11 @@ function dibujarMenu() {
   if (pres) {
     if (pres.oscuro > 0) { ctx.fillStyle = `rgba(0,0,0,${pres.oscuro})`; ctx.fillRect(0, 0, W, H); }
     if (pres.susto && tiempoEscena - PRES.frente < 0.12) { ctx.fillStyle = "rgba(255,255,255,0.5)"; ctx.fillRect(0, 0, W, H); }   // fogonazo
+    if (pres.barras > 0) {   // franjas negras de cine arriba y abajo
+      const hb = H * 0.11 * pres.barras;
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, hb); ctx.fillRect(0, H - hb, W, hb);
+    }
+    if (pres.cartel !== undefined) dibujarCartelPresentacion(pres.cartel);
     texto(`${toca()} para saltar`, W - 20 * s, H - 20 * s, 12 * s, "#555", "right", false);
     return;   // durante la presentacion no hay botones
   }
