@@ -98,19 +98,14 @@ function dibujarVaqueroDeFrente(pres) {
   const ropa = ropaActual();   // colores de su ropa (el Baul) o del rival de esta noche
   const h = humor();
   const loco = h === "loco", enfadado = h === "enfadado", suplica = h === "suplica";
-  const tiembla = loco ? (Math.random() - 0.5) * 4 * s : suplica ? (Math.random() - 0.5) * 1.5 * s : 0;
+  const tiembla = (loco ? (Math.random() - 0.5) * 4 * s : suplica ? (Math.random() - 0.5) * 1.5 * s : 0) + temblorRival();   // el forastero de la Noche 6 tiembla de miedo
   const cx = W / 2 + tiembla;
   const yT = mesaY() + Math.sin(tiempoTotal * 1.5) * 2 * s - (gestoActual() === "risa" ? Math.abs(Math.sin(tiempoTotal * 22)) * 3 * s : 0);   // respira (y bota si se rie)
   const hueso = "#d9d2c3";
   const hablando = dialogo && dialogo.letras < dialogo.frases[dialogo.i].length;
 
-  // Silla de respaldo alto, con tablones
-  ctx.fillStyle = "#24160b";
-  ctx.beginPath(); ctx.roundRect(cx - 58 * s, yT - 200 * s, 116 * s, 200 * s, [22 * s, 22 * s, 0, 0]); ctx.fill();
-  ctx.strokeStyle = "#140c06"; ctx.lineWidth = 3 * s;
-  for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(cx + i * 22 * s, yT - 192 * s); ctx.lineTo(cx + i * 22 * s, yT); ctx.stroke(); }
-  ctx.fillStyle = "#3a2412";
-  ctx.beginPath(); ctx.arc(cx - 52 * s, yT - 196 * s, 7 * s, 0, Math.PI * 2); ctx.arc(cx + 52 * s, yT - 196 * s, 7 * s, 0, Math.PI * 2); ctx.fill();
+  // Silla de respaldo alto, con tablones (si se levanta, la silla se queda: la dibuja otrolado.js)
+  if (!sinSillaRival) dibujarSillaVacia(cx);
 
   const encorvado = suplica ? 10 * s : 0;   // un poco encorvado cuando suplica
   const hombro = { x: cx, y: yT - 120 * s + encorvado };
@@ -173,7 +168,7 @@ function dibujarVaqueroDeFrente(pres) {
   // Ojos (si esta poniendo una cara especial, la dibuja vivo.js y se salta la normal)
   const gst = gestoActual();
   if (gst) dibujarGesto(gst, cx, hy, hueso);
-  else if (parpadeo) {
+  else if (parpadeo || forasteroDormido()) {   // forasteroDormido: Noche 6, todavia no ha despertado
     ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 2 * s;
     ctx.beginPath(); ctx.moveTo(cx - 14 * s, hy - 3 * s); ctx.lineTo(cx - 6 * s, hy - 3 * s); ctx.moveTo(cx + 6 * s, hy - 3 * s); ctx.lineTo(cx + 14 * s, hy - 3 * s); ctx.stroke();
   } else if (loco) {
@@ -182,9 +177,10 @@ function dibujarVaqueroDeFrente(pres) {
     ctx.beginPath(); ctx.arc(cx + 11 * s, hy - 2 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(cx - 10 * s + (Math.random() - 0.5) * 4 * s, hy - 3 * s, 2.5 * s, 0, Math.PI * 2); ctx.fill();
   } else {
+    const mira = miradaRival();   // al despertar, el forastero mira a los lados
     ctx.fillStyle = enfadado ? "#ff3b3b" : "#e8e0c8";
-    ctx.beginPath(); ctx.arc(cx - 10 * s, hy - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx + 10 * s, hy - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - 10 * s + mira, hy - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 10 * s + mira, hy - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
     ctx.lineWidth = 3 * s;
     if (enfadado) {   // cejas enfadadas (hacia abajo en el centro)
       ctx.beginPath(); ctx.moveTo(cx - 17 * s, hy - 13 * s); ctx.lineTo(cx - 5 * s, hy - 8 * s);

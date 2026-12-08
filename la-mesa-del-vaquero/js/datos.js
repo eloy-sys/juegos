@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.14
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.15
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -91,10 +91,10 @@ const FRASES = {
 };
 
 const JUEGOS = {
-  veintiuno: { nombre: "El Veintiuno",    desc: "Echad cartas por turnos. Quien pase de 21 pierde." },
+  veintiuno: { nombre: "El Veintiuno",    desc: "Acércate a 21 sin pasarte. Con triunfos." },
   duelo:   { nombre: "Duelo al Sol",      desc: "Carta boca abajo, apuesta y revela. Gana la más alta." },
   maldita: { nombre: "La Baraja Maldita", desc: "Roba cartas sin sacar la calavera." },
-  mentiroso: { nombre: "El Mentiroso",    desc: "Di qué carta tienes... o miente." },
+  mentiroso: { nombre: "El Mentiroso",    desc: "Echa cartas y di que son de la mesa... o miente." },
   poker:   { nombre: "Póker de 3",        desc: "Tres cartas, un cambio y una apuesta." },
   dados:   { nombre: "Dados del Cuervo",  desc: "Tira y suma... hasta que salga la calavera." },
   memoria: { nombre: "Memoria Maldita",   desc: "Encuentra parejas. No levantes las dos calaveras." },
@@ -116,11 +116,11 @@ const LEYENDA = [
 const REGLAS = {
   comun: "Las vidas dependen de la dificultad. Cada uno empieza con 4 fichas: si te quedas sin fichas, pierdes una vida. Al empezar, una moneda decide quién empieza; después os vais turnando.",
   veintiuno: [
-    "Apostáis de 1 a 3 fichas.",
-    "Cada uno tiene 3 cartas. Por turnos, echáis una al centro y se suma al total. El As vale 1.",
-    "Quien haga que el total pase de 21 pierde la mano y la apuesta.",
-    "J (Jota): pasa, no suma nada.   Q (Reina): resta 3 al total.",
-    "K (Rey): espejo, el rival tiene que jugar 2 cartas seguidas.",
+    "Quien empieza apuesta de 1 a 3 fichas. Cada uno recibe 2 cartas: la primera, ESCONDIDA (el otro no la ve).",
+    "Las figuras (J, Q, K) valen 10. El As vale 11, o 1 si con 11 te pasas.",
+    "Por turnos: PEDIR una carta, PLANTARSE, o DOBLAR (con 2 cartas: doblas la apuesta, coges una y te plantas).",
+    "Cuando los dos os plantáis, se enseñan: gana quien más se acerque a 21 sin pasarse. As + figura de mano = cobras 1 más.",
+    "TRIUNFOS (1 por mano, hasta 3; no gastan el turno): Herradura (robas la mejor carta), Lazo (le quitas su última carta), Vuelta (devuelves la tuya), Bala (el otro coge una), Catalejo (ves su carta escondida), Plata (apuesta +1).",
   ],
   duelo: [
     "Tenéis 5 cartas del As (1) al 10.",
@@ -139,11 +139,11 @@ const REGLAS = {
     "Dicen que, cuando arriba hay una calavera, al vaquero se le nota...",
   ],
   mentiroso: [
-    "Tenéis 5 cartas del As (1) al 10. Por turnos, uno declara y el otro decide.",
-    "Declarar: pones una carta boca abajo y dices cuánto vale. Puedes decir la verdad... o mentir.",
-    "Si el otro dice «Te creo», cobras 1 ficha (si dijiste del 1 al 5) o 2 (si dijiste del 6 al 10).",
-    "Si dice «¡Mentira!», se da la vuelta a la carta: si mentiste, pagas 2. Si era verdad, paga 2 quien acusó.",
-    "Jeremías recuerda tus mentiras. Y cuando él miente... a veces suda.",
+    "Baraja de 26: 6 Ases, 6 Reyes, 6 Reinas, 6 Jotas y 2 comodines. 6 cartas cada uno.",
+    "En la mesa hay una carta (por ejemplo REYES). Por turnos echas de 1 a 3 cartas boca abajo y dices que son de la mesa... lo sean o no.",
+    "El otro te cree (y le toca a él) o grita ¡MENTIROSO!: si mentiste, te llevas TODO el montón y pagas 1. Si era verdad, se lo lleva él y paga 1.",
+    "El COMODÍN vale siempre como la carta de la mesa. Después de cada «¡Mentiroso!» sale otra carta de mesa.",
+    "El primero que se queda sin cartas gana la mano: cobra 2 fichas (3 si el otro tiene 6 o más). Ojo: solo hay 8 cartas buenas. Jeremías las cuenta.",
   ],
   poker: [
     "Cada uno tiene 3 cartas. Puedes cambiar las que quieras UNA vez (tócalas y pulsa Cambiar).",
@@ -180,9 +180,9 @@ const REGLAS = {
 const EXPLICACION = {
   veintiuno: [
     "El Veintiuno. Escucha bien, que no lo repito.",
-    "Echamos cartas por turnos y se van sumando. Quien pase de 21... pierde lo apostado.",
-    "Las figuras son traicioneras: la J no suma, la Q resta 3 y la K te obliga a echar dos cartas seguidas.",
-    "Pasa el dedo o el ratón por una carta rara y sabrás qué hace. Empecemos.",
+    "Dos cartas cada uno, y la primera escondida. Pides o te plantas, por turnos. Quien más se acerque a 21 sin pasarse, gana.",
+    "Las figuras valen 10 y el As, 11... o 1 si te conviene.",
+    "Y cada mano te doy un TRIUNFO: herraduras, lazos, balas... Pasa el dedo por encima y sabrás qué hace. Empecemos.",
   ],
   duelo: [
     "Duelo al Sol. Como en la calle principal a mediodía.",
@@ -197,9 +197,9 @@ const EXPLICACION = {
   ],
   mentiroso: [
     "El Mentiroso. Mi juego favorito.",
-    "Pones una carta boca abajo y dices cuánto vale. Puedes decir la verdad... o mentir.",
-    "Si te creo, cobras. Si digo «¡Mentira!» y era mentira, pagas 2. Si era verdad, pago yo.",
-    "Y te aviso: me acuerdo de todas tus mentiras.",
+    "Mira la carta de la mesa. Echas de una a tres cartas boca abajo y me dices que son de esas. Puedes mentir.",
+    "Si grito «¡Mentiroso!» y mentías, te llevas todo el montón. Si decías la verdad, me lo llevo yo.",
+    "El primero que se quede sin cartas, gana. Y te aviso: solo hay ocho cartas buenas. Yo las cuento todas.",
   ],
   poker: [
     "Póker de tres cartas. Lo jugaban los buscadores de oro cuando no tenían tiempo para más.",

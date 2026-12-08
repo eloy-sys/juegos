@@ -81,6 +81,7 @@ let raton = { x: 0, y: 0 };
 let zonas = [];             // zonas donde se puede hacer clic (se rellenan al dibujar)
 let fichasVolando = [];     // fichas que viajan de un monton a otro: { t, de }
 let golpe = null;           // cuando alguien pierde una vida: { t, quien } (temblor de pantalla)
+let golpeMesa = -99;       // cuando alguien da un golpe en la mesa (la lampara se balancea)
 let verSalir = false;       // ¿esta abierta la pregunta "¿Volver al menu?"
 let ayuda = null;           // texto de ayuda de la carta que tiene el raton encima
 

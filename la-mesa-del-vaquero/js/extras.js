@@ -125,8 +125,10 @@ function empezarModo(m) {
     decir(FRASES_CLEMENTINE.intro, () => explicarAntes("poker", () => empezarPartida("poker", "normal",
       { cartel: { arriba: "LA DAMA DEL SALOON", nombre: "CLEMENTINE CUERVO", abajo: "«la de la carta en la manga»" } })));
   } else if (m.tipo === "noche6") {
-    decir(FRASES_NOCHE6.intro, () => empezarPartida("veintiuno", "normal",
-      { sinTienda: true, cartel: { arriba: "NOCHE 6", nombre: "EL OTRO LADO", abajo: "Ahora la silla es tuya" } }));
+    // Primero la camara da la vuelta a la mesa; el forastero despierta; y entonces habla
+    modo.giroT = tiempoTotal + 0.5;
+    despues(0.5 + DUR_GIRO + 3, () => decir(FRASES_NOCHE6.intro, () => empezarPartida("veintiuno", "normal",
+      { sinTienda: true, cartel: { arriba: "NOCHE 6", nombre: "EL OTRO LADO", abajo: "Ahora la silla es tuya" } })));
   } else if (m.tipo === "dos") {
     decir(["¿Dos forasteros? Hacía años que no veía algo así.", "Yo reparto y vosotros jugáis al Veintiuno. Pasaos el móvil cuando os toque...", "...y no miréis las cartas del otro. Lo sabré."],
       () => empezarPartida("veintiuno", "normal", { dos: true, vidasJ: 3, vidasV: 3, cartel: { arriba: "JUGADOR 1 CONTRA JUGADOR 2", nombre: "EL VEINTIUNO", abajo: "Jeremías reparte" } }));
@@ -271,10 +273,11 @@ function finModo(ganador) {
       botones: [otraVez, alSaloon] });
   } else if (m.tipo === "noche6") {
     if (gana) conseguirLogro("otrolado");
-    fin(gana ? FRASES_NOCHE6.gana : FRASES_NOCHE6.pierde, {
+    // Aqui no se va directo al resultado: antes hay una pequena escena (otrolado.js)
+    decir(gana ? FRASES_NOCHE6.gana : FRASES_NOCHE6.pierde, () => empezarFinOtroLado(gana, {
       titulo: gana ? "NOCHE 6 · EL OTRO LADO" : "EL FORASTERO SE VA", color: gana ? "#ffcf7a" : "#b8a080",
       lineas: gana ? ["La mesa es tuya. Y ahora, también la compañía.", "Cada noche despertará alguien nuevo en esa silla."] : ["La puerta se abre... para él.", "Tú te quedas. Esperando al siguiente."],
-      botones: [otraVez, alSaloon] });
+      botones: [otraVez, alSaloon] }));
   } else if (m.tipo === "dos") {
     const nombre = nombreJugador(ganador);
     fin([`¡Gana el ${nombre}!`, "Je. Hacía cien años que no me divertía tanto mirando."], {

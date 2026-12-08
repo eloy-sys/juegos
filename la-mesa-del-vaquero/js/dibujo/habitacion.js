@@ -6,12 +6,13 @@ function aperturaPuerta() {
 }
 
 function dibujarHabitacion() {
+  if (otroLado() && !girando) { dibujarOtroLado(); return; }   // Noche 6: la mesa vista desde la silla de Jeremias (otrolado.js)
   const loco = humor() === "loco";
   // Parpadeo de la lampara
   const conVela = escena === "mesa" && partida && partida.vela;   // con la vela, la luz no tiembla
   const probParpadeo = conVela ? 0 : escena === "muerte" ? 0.18 : loco ? 0.06 : madrugada() ? 0.035 : 0.012;   // de madrugada, mas
   const luz = Math.random() < probParpadeo ? 0.35 : 1;
-  const balanceo = Math.sin(tiempoTotal * 1.2) * 0.12;
+  const balanceo = balanceoLampara();   // se mueve mas despues de un golpe en la mesa (animaciones.js)
   const lx = W / 2 + Math.sin(balanceo) * 60 * s, ly = vertical ? mesaY() - 290 * s : H * 0.17;
 
   // Fondo oscuro con luz alrededor de la lampara
@@ -51,6 +52,7 @@ function dibujarHabitacion() {
   ctx.fillStyle = `rgba(255, 220, 150, ${0.07 * luz})`;
   ctx.beginPath(); ctx.moveTo(lx - 20 * s, ly); ctx.lineTo(lx + 20 * s, ly);
   ctx.lineTo(W * 0.85, H); ctx.lineTo(W * 0.15, H); ctx.closePath(); ctx.fill();
+  dibujarPolvoLuz(lx, ly, luz);   // motas de polvo flotando en la luz
 
   // Lampara
   ctx.strokeStyle = "#222"; ctx.lineWidth = 2;
@@ -86,7 +88,8 @@ function dibujarHabitacion() {
   }
 
   dibujarObjetoEscondido();
-  dibujarVaquero();
+  if (girando) dibujarSillaVacia(W / 2);   // Noche 6, antes del giro: la silla de Jeremias esta vacia (ahora te sientas tu enfrente)
+  else dibujarVaquero();
   dibujarMesa(luz);
 }
 
@@ -135,6 +138,7 @@ function dibujarMesa(luz) {
     carta(null, mezcla(cx - 34 * s, cx + 8 * s, f), yT - 52 * s - Math.sin(f * Math.PI) * 22 * s, w, h, false);
   }
   // Manos del vaquero (la derecha desaparece en la escena final: ha ido a por el arma)
+  if (girando || sinSillaRival) return;
   const pres = presentacion();
   if (pres && (pres.espalda || pres.ancho < 0.9)) return;   // de espaldas o girando: no tiene las manos en la mesa
   ctx.fillStyle = "#d9d2c3";

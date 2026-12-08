@@ -167,6 +167,17 @@ function dibujarCara(c, x, y, w, h) {
     texto("SOMBRA", cx, y + h * 0.84, w * 0.14, "#d8dcf0");
     return;
   }
+  if (c.tipo === "comodin") {  // el comodin: una estrella de sheriff dorada
+    ctx.fillStyle = "#c9a24a"; ctx.strokeStyle = "#7a5a1a"; ctx.lineWidth = Math.max(1, w * 0.03);
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, r = (i % 2 ? 0.11 : 0.26) * w;
+      ctx.lineTo(cx + Math.cos(a) * r, cy - h * 0.06 + Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    if (w >= 40) texto("COMODÍN", cx, y + h * 0.84, w * 0.14, "#7a5a1a");
+    return;
+  }
   if (c.tipo === "polvo") {    // remolino de polvo
     ctx.strokeStyle = "#6a4a20"; ctx.lineWidth = Math.max(1, w * 0.035);
     for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(cx, cy - h * 0.06, w * (0.08 + i * 0.08), i, i + Math.PI * 1.3); ctx.stroke(); }
@@ -203,13 +214,14 @@ function dibujarCara(c, x, y, w, h) {
   ctx.closePath(); ctx.fill();
   texto(r, cx, y + h * 0.53, w * 0.3, color);
   const efecto = { pasa: "PASA", menos3: "−3", espejo: "ESPEJO" }[c.tipo];
-  texto(efecto, cx, y + h * 0.71, w * 0.12, color);
+  if (efecto) texto(efecto, cx, y + h * 0.71, w * 0.12, color);
 }
 
 // Que hace cada carta especial (se ensena al pasar el raton por encima)
 function textoAyuda(c) {
   if (c === "calavera") return "Calavera: quien la roba pierde una vida.";
   if (c === "limpia") return "Limpia: quien la roba cobra 1 ficha del rival.";
+  if (c.tipo === "comodin") return "Comodín: vale siempre como la carta de la mesa.";
   return {
     pasa: "J (Jota): pasa. No suma nada al total.",
     menos3: "Q (Reina): resta 3 al total.",

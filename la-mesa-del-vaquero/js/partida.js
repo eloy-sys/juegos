@@ -153,7 +153,9 @@ function empezarMano() {
 }
 
 function siguienteMano() {
-  if (enJuego()) despues(2.2, empezarMano);
+  if (!enJuego()) return;
+  barajarEntreManos();   // Jeremias baraja antes de repartir (animaciones.js)
+  despues(2.2, empezarMano);
 }
 
 // "quien" pierde n fichas y se las da al otro. Si se queda sin fichas, pierde una vida.

@@ -27,7 +27,7 @@ const RIVALES = {
 
 // ¿Hay un rival en la mesa ahora? (solo en los modos que lo ponen)
 function rivalActual() {
-  return modo && modo.rival && (escena === "mesa" || escena === "intro") ? RIVALES[modo.rival] : null;
+  return modo && modo.rival && (escena === "mesa" || escena === "intro" || escena === "finOtroLado") ? RIVALES[modo.rival] : null;
 }
 function rivalTexto(t, rv, lista = rv.cambios) {
   if (typeof t !== "string") return t;

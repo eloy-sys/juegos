@@ -447,6 +447,7 @@ function dibujar() {
   else if (escena === "noche") dibujarPantallaNoche();
   else if (escena === "trastienda") dibujarTrastienda();
   else if (escena === "resultado") dibujarResultado();
+  else if (escena === "finOtroLado") dibujarFinOtroLado();
   else if (escena === "mesa") {
     // Temblor de pantalla durante 0.4 s cuando alguien pierde una vida
     const tGolpe = golpe ? tiempoTotal - golpe.t : 99;
@@ -455,7 +456,7 @@ function dibujar() {
     ayuda = null;
     dibujarHabitacion();
     if (suceso && suceso.tipo === "pasos") dibujarPolvo();
-    if (partida) dibujarPartida();
+    if (partida) { dibujarPartida(); dibujarAnimacionesMesa(); }
     else if (decidiendoPuerta && !dialogo) dibujarDecisionPuerta();
     else if (eligiendo && !dialogo) dibujarEleccion();
     ctx.restore();

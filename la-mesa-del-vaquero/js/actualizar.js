@@ -4,7 +4,8 @@
 function actualizar(dt) {
   tiempoTotal += dt;
   tiempoEscena += dt;
-  if (trailer) actualizarTrailer(dt);   // el trailer cambia de plano y juega solo (trailer.js)
+  if (trailer) actualizarTrailer(dt);
+  actualizarFinOtroLado();              // Noche 6: la escena final (otrolado.js)   // el trailer cambia de plano y juega solo (trailer.js)
 
   if (escena === "intro" && tiempoEscena >= DURACION_INTRO) terminarIntro();
   if (escena === "muerte") actualizarMuerte();

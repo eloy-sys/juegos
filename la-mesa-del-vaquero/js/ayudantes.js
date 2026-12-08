@@ -43,16 +43,7 @@ function ticVaquero() {
   const p = partida;
   if (escena !== "mesa" || !p || p.terminada || p.dos || dificultad === "pesadilla") return null;
   if (p.fase === "fin" || p.fase === "moneda") return null;
-  if (p.juego === "veintiuno") {
-    if (!p.manos || p.fase !== "juego") return null;
-    const mano = p.manos.v;
-    // ¿Le queda alguna carta que no le haga pasarse pronto? Si no, suda.
-    const salvavidas = mano.some((c) => c.tipo !== "num" || p.total + c.valor <= LIMITE - 3);
-    if (!salvavidas) return "nervioso";
-    if (mano.some((c) => c.tipo === "espejo") && p.total >= 14) return "confiado";   // guarda un espejo: sonrie
-    return null;
-  }
-  return p.tic || null;   // Duelo, Baraja Maldita y Mentiroso lo apuntan en partida.tic
+  return p.tic || null;   // cada juego lo apunta en partida.tic
 }
 
 // "quien" pierde la mano. Normalmente paga fichas; si era "todo o nada", paga una vida.
@@ -78,7 +69,7 @@ function decidesTu() {
   if (p.juego === "veintiuno") return p.fase === "apuesta" || (p.fase === "juego" && p.turno === "j");
   if (p.juego === "duelo") return ["elegir", "apuesta", "responder"].includes(p.fase);
   if (p.juego === "maldita") return p.fase === "turno" && p.turno === "j";
-  if (p.juego === "mentiroso") return ["elegirCarta", "decir", "creer"].includes(p.fase);
+  if (p.juego === "mentiroso") return ["elegirCarta", "creer"].includes(p.fase);
   if (p.juego === "poker") return ["cambiar", "apuesta", "responder"].includes(p.fase);
   if (p.juego === "dados") return p.fase === "turno" && p.turno === "j";
   if (p.juego === "memoria") return p.fase === "elegir" && p.turno === "j" && p.elegidas.length === 0;
@@ -103,6 +94,7 @@ function usarObjeto(obj) {
   p.fichas.j -= TIENDA[obj].precio;
   if (obj === "whisky") {
     p.fichas.j += 2;
+    vasoWhisky = tiempoTotal;   // te desliza el vaso por la mesa (animaciones.js)
     sonido("trago");
     comentar("Bebe, forastero. Que nadie diga que Jeremías no invita.");
   }
@@ -111,13 +103,13 @@ function usarObjeto(obj) {
     comentar("¿Una vela? ...Como quieras.");
   }
   if (obj === "lupa") {
-    if (p.juego === "veintiuno") p.manos.v.forEach((c) => { c._lupa = true; });
+    if (p.juego === "veintiuno") p.manos.v[0]._lupa = true;   // su carta escondida
     if (p.juego === "duelo") {
       if (p.cartaV) p.cartaV._lupa = true;
       else barajar([...p.manos.v]).slice(0, 2).forEach((c) => { c._lupa = true; });
     }
     if (p.juego === "maldita") { p.visto.j = true; avisar(`La lupa te deja ver la carta de arriba: ${nombreCarta(p.mazo[p.mazo.length - 1])}`); }
-    if (p.juego === "mentiroso") p.cartaDecl._lupa = true;
+    if (p.juego === "mentiroso") p.jugada.cartas.forEach((c) => { c._lupa = true; });
     if (p.juego === "poker") p.manos.v.forEach((c) => { c._lupa = true; });
     if (p.juego === "memoria") { p.lupaHasta = tiempoTotal + 3; avisar("La lupa te enseña dónde están las calaveras... 3 segundos."); }
     comentar("Deja de mirar mis cartas con ese trasto.");
@@ -126,7 +118,7 @@ function usarObjeto(obj) {
 
 // Texto cortito que se ve en una carta con la lupa
 function nombreCorto(c) {
-  if (c.tipo === "num") return rango(c) + c.palo;
+  if (c.tipo === "num" || c.tipo === "fig") return rango(c) + c.palo;
   return rango(c) || { sombra: "Somb", polvo: "Polvo" }[c.tipo] || "?";
 }
 
@@ -155,6 +147,8 @@ function pillarTrampa() {
   p.trampa = null;
   p.fase = "fin";
   sonido("pillado");
+  cartaManga = tiempoTotal;   // la carta se le cae de la manga a camara lenta (animaciones.js)
+  golpeMesa = tiempoTotal;
   conseguirLogro("trampa");
   comentar("¡¿Qué?! ...Yo no he hecho nada. Nada.");
   ponerGesto("furia");
@@ -165,12 +159,15 @@ function pillarTrampa() {
 // Rango que se ve en la esquina de la carta: A, 2..10, J, Q, K
 function rango(c) {
   if (c.tipo === "num") return c.valor === 1 ? "A" : String(c.valor);
+  if (c.tipo === "fig") return c.letra;          // figuras normales (Veintiuno y Mentiroso)
+  if (c.tipo === "comodin") return "★";
   return { pasa: "J", menos3: "Q", espejo: "K" }[c.tipo] || "";
 }
 function nombreCarta(c) {
   if (c === "calavera") return "CALAVERA";
   if (c === "limpia") return "LIMPIA";
-  if (c.tipo === "num") return rango(c) + c.palo;
+  if (c.tipo === "num" || c.tipo === "fig") return rango(c) + c.palo;
+  if (c.tipo === "comodin") return "COMODÍN";
   return { menos3: "Q (−3)", pasa: "J (pasa)", espejo: "K (espejo)", sombra: "SOMBRA", polvo: "POLVO" }[c.tipo];
 }
 // Apunta en la carta de donde viene y cuando, para animarla volando hasta su sitio

@@ -51,7 +51,7 @@ function dibujarPartida() {
   const centroY = yT + (vertical ? 128 : 62) * s;        // centro de la mesa
 
   // Mazo a la izquierda (de ahi salen las cartas al repartir)
-  if (!["maldita", "dados", "memoria"].includes(p.juego)) {
+  if (!["maldita", "dados", "memoria", "mentiroso"].includes(p.juego)) {
     const o = puntoOrigen("mazo");
     for (let i = 3; i >= 0; i--) carta(null, o.x - 22 * s + i * 1.5 * s, o.y - 31 * s - i * 1.5 * s, 44 * s, 62 * s, false);
   }
@@ -81,28 +81,6 @@ function dibujarPartida() {
   const yo = p.dos ? p.lado : "j";
   let telon = null;
   if (p.dos && (p.fase === "apuesta" || p.fase === "juego") && p.turno !== yo) telon = p.turno;
-  if (p.juego === "veintiuno" && telon) {
-    // no se dibujan las manos: el telon lo tapa todo (mas abajo)
-  } else if (p.juego === "veintiuno") {
-    if (p.fase === "apuesta") {
-      texto(p.dos ? `${nombreJugador(yo)}: ¿cuánto apuestas?` : "¿Cuánto apuestas en esta mano?", W / 2, centroY, 22 * s, "#f3e3c0");
-      botonesApuesta(apostarVeintiuno);
-    } else if (p.fase === "apuestaVaquero") {
-      texto("El vaquero está decidiendo cuánto apostar...", W / 2, centroY, 20 * s, "#aaa");
-    } else if (p.manos) {
-      filaCartas(p.manos[otro(yo)], yT + 6 * s, 34 * s, 48 * s, false);
-      texto(`${p.total}`, W / 2 - 50 * s, centroY, 46 * s, p.total >= LIMITE - 4 ? "#ff6b4a" : "#f3e3c0");
-      texto(`/ ${LIMITE}`, W / 2 - 50 * s, centroY + 34 * s, 16 * s, "#c8b88a");
-      if (p.ultima) carta(p.ultima, W / 2 + 20 * s, centroY - 40 * s, 56 * s, 80 * s, true);
-      const miTurno = turnoJ && p.fase === "juego" && p.turno === yo;
-      const quienTurno = p.dos ? nombreJugador(yo) : "Tu turno";
-      if (miTurno) texto(p.restantes > 1 ? `${quienTurno}: juega 2 cartas (¡espejo!)` : `${quienTurno}: elige una carta`, W / 2, filaBotonesY + 18 * s, 18 * s, "#ffd36b");
-      else if (p.fase === "juego") texto("Turno del vaquero...", W / 2, filaBotonesY + 18 * s, 18 * s, "#aaa");
-      filaCartas(p.manos[yo], filaManoY, cw, ch, true, miTurno ? (i) => jugarVeintiuno(yo, i) : null);
-      texto(`Apuesta: ${p.apuesta}`, W - 20 * s, filaBotonesY + 18 * s, 15 * s, "#e0c060", "right");
-    }
-  }
-
   if (p.juego === "duelo") {
     filaCartas(p.manos.v, yT + 6 * s, 34 * s, 48 * s, false);
     // Carta del vaquero (se da la vuelta al revelar) y la tuya en el centro
@@ -149,41 +127,10 @@ function dibujarPartida() {
     texto(miTurno ? "Tu turno" : p.fase === "turno" ? "Turno del vaquero..." : "", W / 2, filaBotonesY + 66 * s, 18 * s, miTurno ? "#ffd36b" : "#aaa");
   }
 
-  if (p.juego === "mentiroso" && p.manos) {
-    filaCartas(p.manos.v, yT + 6 * s, 34 * s, 48 * s, false);
-    // La carta declarada en el centro: la tuya la ves tu; la del vaquero, boca abajo hasta que se destapa
-    const dx = W / 2 - 28 * s, dy = centroY - 40 * s;
-    if (p.cartaDecl) {
-      if (p.declara === "j") carta(p.cartaDecl, dx, dy, 56 * s, 80 * s, true);
-      else {
-        const revelada = p.fase === "fin";
-        carta(p.cartaDecl, dx, dy, 56 * s, 80 * s, revelada, null, false, revelada ? { t: p.reveladoEn, o: null, girar: true } : null);
-      }
-    }
-    if (p.valorDicho) texto(`«Es ${nombreValor(p.valorDicho)}»`, W / 2 + 120 * s, centroY, 22 * s, "#ffd36b");
-    const abajo = filaBotonesY + 18 * s;
-    if (p.fase === "elegirCarta") texto("Te toca declarar: elige una carta (el vaquero no la ve)", W / 2, abajo, 18 * s, "#ffd36b");
-    if (p.fase === "decir") {
-      texto("¿Qué dices que es? Di la verdad... o miente.", W / 2, filaBotonesY - 16 * s, 17 * s, "#ffd36b");
-      // 10 botones: en ordenador en una fila; en vertical, dos filas de 5 (mas grandes para el dedo)
-      const lista = [];
-      for (let n = 1; n <= 10; n++) lista.push({ t: n === 1 ? "A" : String(n), w: (vertical ? 70 : 54) * s, accion: () => decirMentiroso(n), activo: turnoJ });
-      filaBotones(lista, filaBotonesY, 38 * s, 8 * s);
-    }
-    if (p.fase === "vaqueroPiensa") texto("El vaquero se lo está pensando...", W / 2, abajo, 18 * s, "#aaa");
-    if (p.fase === "vaqueroDeclara") texto("El vaquero está eligiendo carta...", W / 2, abajo, 18 * s, "#aaa");
-    if (p.fase === "creer") {
-      const n = premioMentiroso(p.valorDicho), bw = (vertical ? 195 : 230) * s;
-      filaBotones([
-        { t: `Te creo (le pagas ${n})`, w: bw, accion: creerMentiroso, activo: turnoJ },
-        { t: "¡Mentira!", w: bw, accion: () => destaparMentiroso("j"), activo: turnoJ },
-      ], filaBotonesY, 44 * s, 12 * s);
-    }
-    filaCartas(p.manos.j, filaManoY, cw, ch, true, turnoJ && p.fase === "elegirCarta" ? elegirMentiroso : null);
-  }
-
-  // Los juegos del saloon dibujan su propia mesa (en sus archivos de js/juegos/)
+  // Casi todos los juegos dibujan su propia mesa (en sus archivos de js/juegos/)
   const g = { yT, centroY, filaManoY, filaBotonesY, cw, ch, turnoJ, filaCartas, botonesApuesta };
+  if (p.juego === "veintiuno") dibujarMesaVeintiuno(g, yo, telon);
+  if (p.juego === "mentiroso") dibujarMesaMentiroso(g);
   if (p.juego === "poker") dibujarMesaPoker(g);
   if (p.juego === "dados") dibujarMesaDados(g);
   if (p.juego === "memoria") dibujarMesaMemoria(g);
