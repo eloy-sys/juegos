@@ -215,7 +215,7 @@ try { secretosVistos = Number(localStorage.getItem("vaquero_secretos")) || 0; } 
 let stats = { ganadas: 0, perdidas: 0, finales: {}, logros: {}, mentirasPilladas: 0, clics: {}, opciones: {} };
 try { Object.assign(stats, JSON.parse(localStorage.getItem("vaquero_stats") || "{}")); } catch (e) {}
 // Opciones con sus valores por defecto (si no habia nada guardado)
-stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", susto: true, dispositivo: null }, stats.opciones || {});
+stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null }, stats.opciones || {});
 stats.logros = stats.logros || {}; stats.clics = stats.clics || {}; stats.finales = stats.finales || {};
 function guardarStats() { try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
 
@@ -482,7 +482,6 @@ function sonido(nombre) {
     if (nombre === "zumbido") tono(55, 3.5, 0.04, "sawtooth", 50);                                   // nota grave de tension
     if (nombre === "pillado") { tono(300, 0.1, 0.15, "square"); setTimeout(() => tono(600, 0.25, 0.15, "square"), 100); }
     if (nombre === "trago") { ruido(0.3, 0.08, 600, "lowpass"); setTimeout(() => ruido(0.25, 0.06, 500, "lowpass"), 350); }
-    if (nombre === "susto") { ruido(0.6, 0.8, 500, "lowpass"); ruido(0.35, 0.35, 2500); tono(110, 0.9, 0.35, "sawtooth", 50); tono(117, 0.9, 0.3, "sawtooth", 53); tono(1500, 0.45, 0.1, "square", 600); }   // ¡susto!
     if (nombre === "silla") tono(150, 0.6, 0.07, "sawtooth", 85);   // la silla gira y chirria
     if (nombre === "golpe") { ruido(0.3, 0.7, 260, "lowpass"); tono(65, 0.6, 0.45, "sine", 38); tono(98, 2.2, 0.06, "sawtooth", 92); tono(147, 2.2, 0.05, "triangle", 140); }   // golpe + acorde grave de jefe
   } catch (e) {}
@@ -1251,7 +1250,7 @@ function actualizar(dt) {
   if (escena === "menu" && !introMenuHecha) {
     const t = tiempoEscena, suena = (clave, momento, nombre) => { if (t >= momento && !sonidosPres[clave]) { sonidosPres[clave] = true; sonido(nombre); } };
     suena("c1", 1.2, "crujido"); suena("c2", 2.2, "crujido"); suena("giro", PRES.giro, "silla");
-    if (stats.opciones.susto) suena("susto", PRES.frente, "susto"); else suena("luz", PRES.frente, "crujido");
+    suena("luz", PRES.frente, "crujido");
     suena("golpe", inicioCartel(), "golpe");                    // ¡PUM! cae el cartel con su nombre
     if (t >= finPresentacion()) terminarPresentacion();
   }
@@ -1859,7 +1858,6 @@ function dibujarSillaDeEspaldas(cx) {
 }
 
 function dibujarVaqueroDeFrente(pres) {
-  const asusta = pres && pres.susto;   // la cara del susto: ojos rojos enormes y la boca abierta
   const h = humor();
   const loco = h === "loco", enfadado = h === "enfadado", suplica = h === "suplica";
   const tiembla = loco ? (Math.random() - 0.5) * 4 * s : suplica ? (Math.random() - 0.5) * 1.5 * s : 0;
@@ -1934,19 +1932,7 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.shadowColor = enfadado ? "#ff2020" : "#ffe9b0"; ctx.shadowBlur = 8 * s;   // brillo de los ojos
 
   // Ojos
-  if (asusta) {   // ¡SUSTO! ojos rojos muy abiertos y una boca enorme con dientes
-    ctx.shadowColor = "#ff0000"; ctx.shadowBlur = 16 * s;
-    ctx.fillStyle = "#ff2a2a";
-    ctx.beginPath(); ctx.arc(cx - 10 * s, hy - 4 * s, 6.5 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx + 10 * s, hy - 4 * s, 6.5 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#000";
-    ctx.beginPath(); ctx.arc(cx - 10 * s, hy - 4 * s, 2 * s, 0, Math.PI * 2); ctx.arc(cx + 10 * s, hy - 4 * s, 2 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "#050000";
-    ctx.beginPath(); ctx.ellipse(cx, hy + 14 * s, 11 * s, 9 * s, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = hueso; ctx.lineWidth = 2 * s;
-    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(cx + i * 4.5 * s, hy + 6 * s); ctx.lineTo(cx + i * 4.5 * s, hy + 10 * s); ctx.moveTo(cx + i * 4.5 * s, hy + 22 * s); ctx.lineTo(cx + i * 4.5 * s, hy + 18 * s); ctx.stroke(); }
-  } else if (parpadeo) {
+  if (parpadeo) {
     ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 2 * s;
     ctx.beginPath(); ctx.moveTo(cx - 14 * s, hy - 3 * s); ctx.lineTo(cx - 6 * s, hy - 3 * s); ctx.moveTo(cx + 6 * s, hy - 3 * s); ctx.lineTo(cx + 14 * s, hy - 3 * s); ctx.stroke();
   } else if (loco) {
@@ -1979,7 +1965,6 @@ function dibujarVaqueroDeFrente(pres) {
     ctx.beginPath(); ctx.arc(cx + 20 * s, hy - 12 * s + caida * s, 2.2 * s, 0, Math.PI * 2); ctx.fill();
   }
   // Boca (se abre y se cierra cuando habla)
-  if (!asusta) {   // en el susto ya tiene la boca enorme (y la paja se le cae)
   ctx.lineWidth = 2.5 * s; ctx.strokeStyle = hueso; ctx.beginPath();
   if (hablando) {
     const abre = (2 + Math.abs(Math.sin(tiempoTotal * 18)) * 5) * s;
@@ -1994,7 +1979,6 @@ function dibujarVaqueroDeFrente(pres) {
   const mordida = Math.sin(tiempoTotal * (loco ? 9 : tic === "nervioso" ? 16 : 2.5)) * 3 * s;   // nervioso: la muerde muy rapido
   ctx.strokeStyle = "#d8b84a"; ctx.lineWidth = 3 * s;
   ctx.beginPath(); ctx.moveTo(cx + 5 * s, hy + 12 * s); ctx.lineTo(cx + 40 * s, hy + 2 * s + mordida); ctx.stroke();
-  }
 
   // Sombrero vaquero: copa con la parte de arriba hundida y ala que sube por los lados
   const by = hy - 22 * s - m.sombrero;   // altura del ala (sube un poco cuando se lo coloca)
@@ -2378,23 +2362,18 @@ function dibujarDialogo() {
 }
 
 // ---------- ESCENAS ----------
-// Presentacion del menu: la silla esta de espaldas, se va la luz, se gira, ¡susto! y sale su cartel de jefe
-const PRES = { giro: 3.0, medio: 3.3, frente: 3.6 };   // el final depende de si hay susto: ver finPresentacion()
+// Presentacion del menu: la silla esta de espaldas, se va la luz, se gira y sale su cartel de jefe
+const PRES = { giro: 3.0, medio: 3.3, frente: 3.6 };   // el final: ver finPresentacion()
 let uiDesde = -99;   // cuando termino la presentacion (para que el menu aparezca poco a poco)
 function terminarPresentacion() { introMenuHecha = true; uiDesde = tiempoTotal; }
 function presentacion() {
   if (escena !== "menu" || introMenuHecha) return null;
   const t = tiempoEscena;
-  const r = { espalda: t < PRES.medio, ancho: 1, oscuro: 0, zoom: 1, susto: false, balanceo: 0 };
+  const r = { espalda: t < PRES.medio, ancho: 1, oscuro: 0, zoom: 1, balanceo: 0 };
   if (t < PRES.giro) r.balanceo = Math.sin(t * 2.2) * 2.5 * s;                          // la silla se mece un poco
   if (t >= PRES.giro && t < PRES.medio) r.ancho = 1 - (t - PRES.giro) / (PRES.medio - PRES.giro);   // gira: se estrecha...
   else if (t >= PRES.medio && t < PRES.frente) r.ancho = (t - PRES.medio) / (PRES.frente - PRES.medio);   // ...y se ensancha ya de frente
   if (t >= 2.7 && t < PRES.frente) r.oscuro = Math.min(1, (t - 2.7) / 0.2) * 0.88;     // se va la luz mientras gira
-  if (stats.opciones.susto && t >= PRES.frente && t < PRES.frente + 0.95) {
-    const k = t - PRES.frente;   // la cara se te echa encima y vuelve a su sitio
-    r.susto = true; r.temblor = true;
-    r.zoom = k < 0.1 ? 1 + 2.6 * (k / 0.1) : k < 0.5 ? 3.6 : 3.6 - 2.6 * suave((k - 0.5) / 0.45);
-  }
   // Escena de "presentacion de jefe": franjas negras de cine, la camara se acerca despacio y sale su cartel
   const c = t - inicioCartel();
   if (c > -0.4) {
@@ -2405,8 +2384,8 @@ function presentacion() {
   if (c >= 0) { r.cartel = c; if (c < 0.25) r.temblor = true; }                        // el cartel cae de golpe y tiembla todo
   return r;
 }
-// El cartel sale antes si no hay susto (sin susto no hay que esperar a que la cara vuelva a su sitio)
-function inicioCartel() { return PRES.frente + (stats.opciones.susto ? 1.15 : 0.5); }
+// El cartel cae medio segundo despues de girarse
+function inicioCartel() { return PRES.frente + 0.5; }
 function finPresentacion() { return inicioCartel() + 3.2; }
 
 // El cartel con su nombre, como cuando aparece el jefe en una pelicula o un videojuego
@@ -2441,11 +2420,11 @@ function dibujarCartelPresentacion(c) {
 
 function dibujarMenu() {
   const pres = presentacion();
-  // De fondo, la habitacion. Durante el susto, la "camara" se acerca de golpe a la cara del vaquero.
+  // De fondo, la habitacion. Al final la "camara" se acerca despacio a la cara del vaquero.
   ctx.save();
   if (pres && pres.zoom > 1) {
     const fx = W / 2, fy = mesaY() - 165 * s;
-    const tiembla = pres.temblor ? 14 * s : 0;   // solo tiembla en el susto y cuando cae el cartel
+    const tiembla = pres.temblor ? 14 * s : 0;   // solo tiembla cuando cae el cartel
     ctx.translate(fx + (Math.random() - 0.5) * tiembla, fy + (Math.random() - 0.5) * tiembla);
     ctx.scale(pres.zoom, pres.zoom); ctx.translate(-fx, -fy);
   }
@@ -2453,7 +2432,6 @@ function dibujarMenu() {
   ctx.restore();
   if (pres) {
     if (pres.oscuro > 0) { ctx.fillStyle = `rgba(0,0,0,${pres.oscuro})`; ctx.fillRect(0, 0, W, H); }
-    if (pres.susto && tiempoEscena - PRES.frente < 0.12) { ctx.fillStyle = "rgba(255,255,255,0.5)"; ctx.fillRect(0, 0, W, H); }   // fogonazo
     if (pres.barras > 0) {   // franjas negras de cine arriba y abajo
       const hb = H * 0.11 * pres.barras;
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, hb); ctx.fillRect(0, H - hb, W, hb);
@@ -2553,7 +2531,7 @@ function dibujarLogros() {
   texto(`${toca(true)} para cerrar`, W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false);
 }
 
-// Opciones: volumen, texto, temblor, dorso, dispositivo y susto del menu
+// Opciones: volumen, texto, temblor, dorso y dispositivo
 function dibujarOpciones() {
   const h = hojaPapel("OPCIONES", false);
   const o = stats.opciones;
@@ -2578,9 +2556,8 @@ function dibujarOpciones() {
   fila(3, "Dorso de las cartas", DORSOS[libres[id]].nombre, () => { o.dorso = libres[(id - 1 + libres.length) % libres.length]; }, () => { o.dorso = libres[(id + 1) % libres.length]; });
   const cambiarDispositivo = () => { o.dispositivo = movil() ? "pc" : "movil"; };
   fila(4, "Dispositivo", movil() ? "Móvil" : "Ordenador", cambiarDispositivo, cambiarDispositivo);
-  fila(5, "Susto al empezar", o.susto ? "Sí" : "No", () => { o.susto = !o.susto; }, () => { o.susto = !o.susto; });
   // Muestra del dorso elegido y cuantos llevas
-  const ym = h.y + 84 * s + 6 * paso;
+  const ym = h.y + 84 * s + 5 * paso;
   carta(null, W / 2 - 21 * s, ym - 20 * s, 42 * s, 60 * s, false);
   texto(`Dorsos desbloqueados: ${libres.length} / ${Object.keys(DORSOS).length} (se ganan con logros)`, W / 2, ym + 56 * s, 13 * s, "#5a4530", "center", false, h.ancho - 20 * s);
   boton("Listo", W / 2 - 70 * s, h.y + h.alto - 60 * s, 140 * s, 42 * s, () => { panel = null; });
