@@ -15,7 +15,7 @@ function despues(segundos, fn) { esperas.push({ t: segundos, fn }); }
 function decir(frases, alTerminar) { dialogo = { frases, i: 0, letras: 0, alTerminar }; }
 function comentar(texto) { bocadillo = { texto, vida: 2.5 + texto.length / 20 }; }   // frases largas duran mas
 // ¿Se equivoca el vaquero esta vez? Depende de la dificultad
-function seDespista() { return Math.random() < DIFICULTADES[dificultad].error; }
+function seDespista() { return Math.random() < Math.max(0, DIFICULTADES[dificultad].error + animoVaquero * 0.07); }   // animo: segun le respondiste
 function avisar(texto) { aviso = { texto, vida: 2.6 }; }
 // Consejo de tutorial: sale una sola vez en la vida (se apunta en stats.consejos)
 function darConsejo(clave) {
@@ -146,6 +146,7 @@ function pillarTrampa() {
   sonido("pillado");
   conseguirLogro("trampa");
   comentar("¡¿Qué?! ...Yo no he hecho nada. Nada.");
+  ponerGesto("furia");
   perderVida("v", "¡Le pillas una carta en la manga! El vaquero pierde una vida.");
   siguienteMano();
 }

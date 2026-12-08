@@ -99,7 +99,7 @@ function dibujarVaqueroDeFrente(pres) {
   const loco = h === "loco", enfadado = h === "enfadado", suplica = h === "suplica";
   const tiembla = loco ? (Math.random() - 0.5) * 4 * s : suplica ? (Math.random() - 0.5) * 1.5 * s : 0;
   const cx = W / 2 + tiembla;
-  const yT = mesaY() + Math.sin(tiempoTotal * 1.5) * 2 * s;   // respira
+  const yT = mesaY() + Math.sin(tiempoTotal * 1.5) * 2 * s - (gestoActual() === "risa" ? Math.abs(Math.sin(tiempoTotal * 22)) * 3 * s : 0);   // respira (y bota si se rie)
   const hueso = "#d9d2c3";
   const hablando = dialogo && dialogo.letras < dialogo.frases[dialogo.i].length;
 
@@ -168,8 +168,10 @@ function dibujarVaqueroDeFrente(pres) {
   const parpadeo = !loco && (tiempoTotal % 4.3) < 0.13;
   ctx.shadowColor = enfadado ? "#ff2020" : "#ffe9b0"; ctx.shadowBlur = 8 * s;   // brillo de los ojos
 
-  // Ojos
-  if (parpadeo) {
+  // Ojos (si esta poniendo una cara especial, la dibuja vivo.js y se salta la normal)
+  const gst = gestoActual();
+  if (gst) dibujarGesto(gst, cx, hy, hueso);
+  else if (parpadeo) {
     ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 2 * s;
     ctx.beginPath(); ctx.moveTo(cx - 14 * s, hy - 3 * s); ctx.lineTo(cx - 6 * s, hy - 3 * s); ctx.moveTo(cx + 6 * s, hy - 3 * s); ctx.lineTo(cx + 14 * s, hy - 3 * s); ctx.stroke();
   } else if (loco) {
@@ -203,7 +205,8 @@ function dibujarVaqueroDeFrente(pres) {
   }
   // Boca (se abre y se cierra cuando habla)
   ctx.lineWidth = 2.5 * s; ctx.strokeStyle = hueso; ctx.beginPath();
-  if (hablando) {
+  if (gst && !hablando) { }   // la boca ya la ha dibujado el gesto
+  else if (hablando) {
     const abre = (2 + Math.abs(Math.sin(tiempoTotal * 18)) * 5) * s;
     ctx.ellipse(cx - 1 * s, hy + 12 * s, 6 * s, abre, 0, 0, Math.PI * 2);
   }

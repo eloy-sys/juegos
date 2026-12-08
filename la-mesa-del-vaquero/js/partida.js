@@ -5,7 +5,8 @@ function cambiarEscena(nueva) {
   escena = nueva;
   tiempoEscena = 0;
   if (nueva === "menu" && !introMenuHecha && stats.presentacionVista) presentacionCorta();   // ya la has visto: version corta
-  if (nueva === "fin") {   // apunta el final que has visto
+  if (nueva === "fin" && finTipo === "compania") { stats.finalSecreto = true; guardarStats(); conseguirLogro("compania"); }
+  else if (nueva === "fin") {   // apunta el final que has visto
     stats.finales[finTipo] = true; guardarStats();
     if (Object.keys(stats.finales).length >= 3) conseguirLogro("finales");
   }
@@ -28,6 +29,9 @@ function empezarJuego() {
   golpe = null;
   cartelMesa = null;
   consejo = null;
+  animoVaquero = 0;
+  objetoMesa = null;
+  reiniciarVivo();
   esperas = [];
   cambiarEscena("intro");
 }
@@ -35,7 +39,13 @@ function empezarJuego() {
 function terminarIntro() {
   cambiarEscena("mesa");
   if (historia) { empezarCharlaNoche(); return; }   // modo historia: Jeremias habla de esta noche
-  decir(FRASES.inicio, () => { eligiendo = true; });
+  if (horaBruja()) conseguirLogro("horabruja");
+  const saludo = saludoMemoria();   // si ya te conoce, te saluda distinto (y no repite toda la presentacion)
+  const frases = saludo ? ["...", saludo, "Ya sabes cómo va esto. La puerta solo se abre si me ganas."] : FRASES.inicio.slice(0, -1);
+  const elegir = () => decir(["¿A qué quieres jugar?"], () => { eligiendo = true; });
+  // La mitad de las veces (y siempre la segunda visita) te hace una pregunta antes de jugar
+  const preguntar = saludo && (memoria().visitas === 2 || Math.random() < 0.5);
+  decir(frases, preguntar ? () => hacerPregunta(elegir) : elegir);
 }
 
 function volverAlMenu() {
@@ -50,6 +60,8 @@ function volverAlMenu() {
   revancha = false;
   esperas = [];
   animVaquero = null;
+  objetoMesa = null;
+  reiniciarVivo();
   cambiarEscena("menu");
 }
 
@@ -75,6 +87,8 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
   // La moneda: decide ya quien empieza; la animacion solo lo ensena
   const gana = Math.random() < 0.5 ? "j" : "v";
   // Primero cae un cartel con el nombre del juego; la moneda sale cuando se va (ESPERA segundos despues)
+  esconderObjeto();   // a veces aparece un objeto escondido en la habitacion
+  suceso = null;
   const ESPERA = 2.8;
   cartelMesa = historia
     ? { t: tiempoTotal + 0.3, arriba: `NOCHE ${historia.noche + 1}`, nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: NOCHES[historia.noche].titulo }
@@ -171,6 +185,8 @@ function perderVida(quien, texto) {
 // El vaquero reacciona cuando gana o pierde una mano
 // Cuando el vaquero te gana una mano, te cuenta el siguiente secreto de su pasado
 function reaccionar(ganador) {
+  if (ganador === "v" && Math.random() < 0.45) ponerGesto("risa");      // a veces se rie cuando te gana
+  if (ganador === "j" && Math.random() < 0.5 && humor() !== "loco") ponerGesto("sorpresa");   // o se sorprende cuando pierde
   if (ganador === "v") {
     if (secretosVistos < FRASES.secretos.length) {
       comentar(FRASES.secretos[secretosVistos]);
@@ -186,6 +202,7 @@ function reaccionar(ganador) {
 
 function finPartida(ganador) {
   esperas = [];
+  if (partida) apuntarPartida(partida.juego, ganador === "j");   // estadisticas por juego y rachas
   verReglas = false;
   if (ganador === "j") {
     derrotasVaquero++;

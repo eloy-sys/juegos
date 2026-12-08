@@ -57,6 +57,11 @@ function sonido(nombre) {
     if (nombre === "pillado") { tono(300, 0.1, 0.15, "square"); setTimeout(() => tono(600, 0.25, 0.15, "square"), 100); }
     if (nombre === "trago") { ruido(0.3, 0.08, 600, "lowpass"); setTimeout(() => ruido(0.25, 0.06, 500, "lowpass"), 350); }
     if (nombre === "silla") tono(150, 0.6, 0.07, "sawtooth", 85);   // la silla gira y chirria
+    if (nombre === "apagon") { tono(70, 0.5, 0.3, "sine", 40); ruido(0.25, 0.15, 3500); }   // se va la luz: chasquido
+    if (nombre === "golpes") for (let i = 0; i < 3; i++) setTimeout(() => { ruido(0.08, 0.7, 220, "lowpass"); tono(90, 0.14, 0.35); }, i * 380);   // llaman a la puerta
+    if (nombre === "pasos") for (let i = 0; i < 6; i++) setTimeout(() => { ruido(0.07, 0.3, 300, "lowpass"); tono(65, 0.08, 0.12); }, i * 430);   // alguien camina arriba
+    if (nombre === "risa") for (let i = 0; i < 4; i++) setTimeout(() => tono(210 - i * 12, 0.09, 0.07, "sawtooth"), i * 120);   // je, je, je
+    if (nombre === "hallazgo") { tono(523, 0.2, 0.07, "triangle"); setTimeout(() => tono(784, 0.4, 0.07, "triangle"), 150); }
     if (nombre === "golpe") { ruido(0.3, 0.7, 260, "lowpass"); tono(65, 0.6, 0.45, "sine", 38); tono(98, 2.2, 0.06, "sawtooth", 92); tono(147, 2.2, 0.05, "triangle", 140); }   // golpe + acorde grave de jefe
   } catch (e) {}
 }

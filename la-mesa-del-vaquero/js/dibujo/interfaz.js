@@ -60,7 +60,7 @@ function dibujarPartida() {
   const botonesApuesta = (accion) => {
     const max = maxApuesta();
     const lista = [];
-    for (let n = 1; n <= APUESTA_MAX; n++) lista.push({ t: `Apostar ${n}`, w: 118 * s, accion: () => accion(n), activo: turnoJ && n <= max });
+    for (let n = 1; n <= APUESTA_MAX; n++) lista.push({ t: `Apostar ${n}`, w: 118 * s, accion: () => { if (n === APUESTA_MAX) apuntarJugada("apuestasAltas"); accion(n); }, activo: turnoJ && n <= max });
     // Todo o nada: una vez por partida, te juegas una vida en vez de fichas
     if (!p.todoUsado) lista.push({ t: "Todo o nada (1 vida)", w: 190 * s, activo: turnoJ, accion: () => {
       p.todoUsado = true;
@@ -110,7 +110,7 @@ function dibujarPartida() {
     if (p.fase === "vaqueroAbre") texto("Abre el vaquero: está eligiendo carta...", W / 2, filaBotonesY + 18 * s, 18 * s, "#aaa");
     if (p.fase === "responder") {
       texto(`El vaquero apuesta ${p.apuesta}: elige tu carta para aceptar`, W / 2, filaBotonesY - 14 * s, 17 * s, "#ffd36b");
-      boton("Retirarse (pierdes 1 ficha)", W / 2 - 130 * s, filaBotonesY + 2 * s, 260 * s, 34 * s, retirarseDuelo, turnoJ);
+      boton("Retirarse (pierdes 1 ficha)", W / 2 - 130 * s, filaBotonesY + 2 * s, 260 * s, 34 * s, () => { apuntarJugada("retiradas"); retirarseDuelo(); }, turnoJ);
     }
     const alElegir = turnoJ && p.fase === "elegir" ? elegirDuelo : turnoJ && p.fase === "responder" ? responderDuelo : null;
     filaCartas(p.manos.j, filaManoY, cw, ch, true, alElegir);

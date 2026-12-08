@@ -34,6 +34,8 @@ function actualizar(dt) {
     if (desde > 25 && (partida.juego === "veintiuno" || partida.juego === "duelo")) darConsejo("todo");
   }
 
+  actualizarVivo(dt);   // musica, sucesos, madrugada, final secreto (vivo.js)
+
   // Cosas programadas para "dentro de un rato"
   const lista = esperas;
   esperas = [];

@@ -9,7 +9,7 @@ function dibujarHabitacion() {
   const loco = humor() === "loco";
   // Parpadeo de la lampara
   const conVela = escena === "mesa" && partida && partida.vela;   // con la vela, la luz no tiembla
-  const probParpadeo = conVela ? 0 : escena === "muerte" ? 0.18 : loco ? 0.06 : 0.012;
+  const probParpadeo = conVela ? 0 : escena === "muerte" ? 0.18 : loco ? 0.06 : madrugada() ? 0.035 : 0.012;   // de madrugada, mas
   const luz = Math.random() < probParpadeo ? 0.35 : 1;
   const balanceo = Math.sin(tiempoTotal * 1.2) * 0.12;
   const lx = W / 2 + Math.sin(balanceo) * 60 * s, ly = vertical ? mesaY() - 290 * s : H * 0.17;
@@ -29,7 +29,10 @@ function dibujarHabitacion() {
   dibujarCartel(cartel.x, cartel.y, luz);
 
   // La puerta al fondo a la derecha (se abre al final bueno)
-  const { px, py, pw, ph } = posPuerta();
+  const pos = posPuerta();
+  const { py, pw, ph } = pos;
+  const llaman = suceso && suceso.tipo === "llaman" && tiempoTotal - suceso.t < 1.3;
+  const px = pos.px + (llaman ? (Math.random() - 0.5) * 5 * s : 0);   // cuando llaman, la puerta tiembla
   const abierta = aperturaPuerta();
   if (abierta > 0) {
     ctx.fillStyle = "#fff6d8"; ctx.fillRect(px, py, pw, ph);           // luz de fuera
@@ -80,6 +83,7 @@ function dibujarHabitacion() {
     ]);
   }
 
+  dibujarObjetoEscondido();
   dibujarVaquero();
   dibujarMesa(luz);
 }

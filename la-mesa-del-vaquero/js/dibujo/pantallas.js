@@ -116,15 +116,15 @@ function dibujarMenu() {
     boton("HISTORIA", W / 2 + 10 * s, yb, 220 * s, 56 * s, () => { panel = "historia"; });
   }
   // Fila de botones pequenos: leyenda, diario, logros, opciones y creditos (en movil, en dos filas)
-  const fila = [["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; }],
-                ["Opciones", () => { panel = "opciones"; }], ["Créditos", () => cambiarEscena("creditos")]];
+  const fila = [["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }],
+                ["Récords", () => { panel = "records"; }], ["Opciones", () => { panel = "opciones"; }], ["Créditos", () => cambiarEscena("creditos")]];
   const altoFila = (vertical ? 42 : 36) * s;
   const nFilas = filaBotones(fila.map(([t, f]) => ({ t, w: 118 * s, accion: f })), yb + 68 * s, altoFila, 10 * s);
   // Tu progreso
   const nFinales = Object.keys(stats.finales).length;
   const lineas = [];
   if (stats.ganadas + stats.perdidas > 0) lineas.push(`Partidas: ${stats.ganadas} ganadas · ${stats.perdidas} perdidas`);
-  if (nFinales > 0) lineas.push(`Finales descubiertos: ${nFinales} / 3` + (nFinales >= 3 ? " · ¡El Mentiroso desbloqueado!" : ""));
+  if (nFinales > 0) lineas.push(`Finales descubiertos: ${nFinales} / 3` + (stats.finalSecreto ? " + secreto" : "") + (nFinales >= 3 ? " · ¡El Mentiroso desbloqueado!" : ""));
   const nLogros = Object.keys(stats.logros).length;
   if (nLogros > 0) lineas.push(`Logros: ${nLogros} / ${LOGROS.length}`);
   const yl = yb + 68 * s + nFilas * (altoFila + 10 * s) + 14 * s;
@@ -139,94 +139,7 @@ function dibujarMenu() {
   if (panel === "diario") dibujarDiario();
   if (panel === "logros") dibujarLogros();
   if (panel === "opciones") dibujarOpciones();
-}
-
-// Al pulsar JUGAR: eliges la dificultad. Ya no se puede cambiar hasta que acabe la partida (hasta un final).
-function dibujarDificultad() {
-  const h = hojaPapel("¿QUÉ DIFICULTAD?", false);
-  const bw = Math.min(440 * s, h.ancho - 30 * s), bh = 64 * s;
-  Object.entries(DIFICULTADES).forEach(([clave, d], i) => {
-    boton(d.nombre, W / 2 - bw / 2, h.y + 80 * s + i * (bh + 14 * s), bw, bh, () => { dificultad = clave; empezarJuego(); }, true, d.desc);
-  });
-  const yy = h.y + 80 * s + 3 * (bh + 14 * s) + 14 * s;
-  textoLargo("La dificultad se queda fija hasta que termines la partida: no se puede cambiar a mitad.", W / 2, yy, h.ancho - 60 * s, 14 * s, "#5a4530", "center");
-  boton("Volver", W / 2 - 70 * s, h.y + h.alto - 64 * s, 140 * s, 42 * s, () => { panel = null; });
-}
-
-// Hoja de papel viejo para las ventanas del menu. Devuelve donde empieza a escribir.
-function hojaPapel(titulo, alClicFuera = true) {
-  zonas = zonas.filter((z) => z.siempre);   // mientras esta abierta, los botones del menu no se pueden pulsar
-  ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(0, 0, W, H);
-  const ancho = Math.min(W * (vertical ? 0.94 : 0.9), 720 * s), alto = Math.min(H * (vertical ? 0.9 : 0.92), (vertical ? 760 : 620) * s);
-  const x = W / 2 - ancho / 2, y = H / 2 - alto / 2;
-  if (alClicFuera) zonas.push({ x: 0, y: 0, w: W, h: H, accion: () => { panel = null; } });
-  ctx.fillStyle = "#d8c49a";
-  ctx.beginPath(); ctx.roundRect(x, y, ancho, alto, 6 * s); ctx.fill();
-  ctx.strokeStyle = "#7a5a30"; ctx.lineWidth = 3 * s; ctx.stroke();
-  texto(titulo, W / 2, y + 34 * s, 24 * s, "#3a2410");
-  return { x, y, ancho, alto };
-}
-
-// Diario: los secretos que ya te ha contado el vaquero
-function dibujarDiario() {
-  const h = hojaPapel("DIARIO DE SECRETOS");
-  let yy = h.y + 70 * s;
-  const tam = (vertical ? 13 : 14) * s;
-  FRASES.secretos.forEach((sec, i) => {
-    const t = i < secretosVistos ? `${i + 1}. «${sec}»` : `${i + 1}. ???`;
-    const n = textoLargo(t, h.x + 22 * s, yy, h.ancho - 44 * s, tam, i < secretosVistos ? "#2b1d10" : "#8a7050");
-    yy += n * tam * 1.3 + 6 * s;
-  });
-  texto("Cuando el vaquero te gana una mano, te cuenta un secreto · " + toca(true) + " para cerrar", W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false, h.ancho - 20 * s);
-}
-
-// Logros: conseguidos (con marca) y por conseguir
-function dibujarLogros() {
-  const h = hojaPapel("LOGROS");
-  const paso = Math.min(54 * s, (h.alto - 110 * s) / LOGROS.length);
-  LOGROS.forEach((l, i) => {
-    const yy = h.y + 78 * s + i * paso;
-    const ok = !!stats.logros[l.id];
-    // Casilla con una marca si esta conseguido
-    ctx.strokeStyle = "#3a2410"; ctx.lineWidth = 2 * s;
-    ctx.strokeRect(h.x + 20 * s, yy - 11 * s, 22 * s, 22 * s);
-    if (ok) { ctx.strokeStyle = "#2f5d34"; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.moveTo(h.x + 24 * s, yy); ctx.lineTo(h.x + 30 * s, yy + 7 * s); ctx.lineTo(h.x + 40 * s, yy - 9 * s); ctx.stroke(); }
-    texto(l.nombre, h.x + 54 * s, yy - 7 * s, 17 * s, ok ? "#2b1d10" : "#7a6545", "left", true, h.ancho - 66 * s);
-    texto(l.desc + (l.dorso ? `  (premio: dorso ${DORSOS[l.dorso].nombre.toLowerCase()})` : ""), h.x + 54 * s, yy + 12 * s, 13 * s, "#5a4530", "left", false, h.ancho - 66 * s);
-  });
-  texto(`${toca(true)} para cerrar`, W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false);
-}
-
-// Opciones: volumen, texto, temblor, dorso y dispositivo
-function dibujarOpciones() {
-  const h = hojaPapel("OPCIONES", false);
-  const o = stats.opciones;
-  const paso = (vertical ? 58 : 56) * s;
-  // Cada fila: nombre a la izquierda y "<  valor  >" pegado a la derecha
-  const fila = (i, etiqueta, valor, menos, mas) => {
-    const yy = h.y + 84 * s + i * paso;
-    const derecha = h.x + h.ancho - 20 * s;
-    texto(etiqueta, h.x + 22 * s, yy, (vertical ? 15 : 18) * s, "#2b1d10", "left", true, h.ancho - 230 * s);
-    boton("<", derecha - 190 * s, yy - 18 * s, 42 * s, 36 * s, () => { menos(); guardarStats(); });
-    texto(valor, derecha - 95 * s, yy, 16 * s, "#3a2410", "center", true, 96 * s);
-    boton(">", derecha - 42 * s, yy - 18 * s, 42 * s, 36 * s, () => { mas(); guardarStats(); });
-  };
-  fila(0, "Volumen", `${Math.round(o.volumen * 100)}%`, () => { o.volumen = Math.max(0, +(o.volumen - 0.1).toFixed(1)); }, () => { o.volumen = Math.min(1, +(o.volumen + 0.1).toFixed(1)); });
-  const velocidades = [0.5, 1, 2], nombresVel = ["Lenta", "Normal", "Rápida"];
-  const iv = Math.max(0, velocidades.indexOf(o.texto));
-  fila(1, "Velocidad del texto", nombresVel[iv], () => { o.texto = velocidades[Math.max(0, iv - 1)]; }, () => { o.texto = velocidades[Math.min(2, iv + 1)]; });
-  fila(2, "Temblor de pantalla", o.temblor ? "Sí" : "No", () => { o.temblor = !o.temblor; }, () => { o.temblor = !o.temblor; });
-  // Dorso: solo los desbloqueados
-  const libres = Object.keys(DORSOS).filter((k) => !DORSOS[k].logro || stats.logros[DORSOS[k].logro]);
-  const id = Math.max(0, libres.indexOf(o.dorso));
-  fila(3, "Dorso de las cartas", DORSOS[libres[id]].nombre, () => { o.dorso = libres[(id - 1 + libres.length) % libres.length]; }, () => { o.dorso = libres[(id + 1) % libres.length]; });
-  const cambiarDispositivo = () => { o.dispositivo = movil() ? "pc" : "movil"; };
-  fila(4, "Dispositivo", movil() ? "Móvil" : "Ordenador", cambiarDispositivo, cambiarDispositivo);
-  // Muestra del dorso elegido y cuantos llevas
-  const ym = h.y + 84 * s + 5 * paso;
-  carta(null, W / 2 - 21 * s, ym - 20 * s, 42 * s, 60 * s, false);
-  texto(`Dorsos desbloqueados: ${libres.length} / ${Object.keys(DORSOS).length} (se ganan con logros)`, W / 2, ym + 56 * s, 13 * s, "#5a4530", "center", false, h.ancho - 20 * s);
-  boton("Listo", W / 2 - 70 * s, h.y + h.alto - 60 * s, 140 * s, 42 * s, () => { panel = null; });
+  if (panel === "records") dibujarRecords();
 }
 
 // Creditos: el texto sube despacio, como en el cine
@@ -250,18 +163,6 @@ function dibujarCreditos() {
   if (y < -20 * s) volverAlMenu();   // cuando ha subido todo, vuelve al menu
   texto(`${toca()} para volver al menú`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
   zonas.push({ x: 0, y: 0, w: W, h: H, accion: volverAlMenu });
-}
-
-// Pagina de papel viejo con la historia del vaquero
-function dibujarLeyenda() {
-  const { x, y, ancho, alto } = hojaPapel("LA LEYENDA DE JEREMÍAS CUERVO");
-  let yy = y + 80 * s;
-  const tam = 17 * s;
-  for (const parrafo of LEYENDA) {
-    const n = textoLargo(parrafo, x + 30 * s, yy, ancho - 60 * s, tam, "#2b1d10");
-    yy += n * tam * 1.3 + 14 * s;
-  }
-  texto(`${toca(true)} para cerrar`, W / 2, y + alto - 22 * s, 14 * s, "#6a5030", "center", false);
 }
 
 // Animacion de despertar: ojos que se abren, parpadeo y vista borrosa que se aclara
@@ -309,7 +210,7 @@ function dibujarIntro() {
 }
 
 function dibujarFin() {
-  ctx.fillStyle = finTipo === "escape" ? "#fff6d8" : "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = finTipo === "escape" ? "#fff6d8" : finTipo === "compania" ? "#3a2210" : "#000"; ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = Math.min(1, tiempoEscena / 1.5);
   const ancho = Math.min(W * 0.88, 820 * s), y0 = H * (vertical ? 0.28 : 0.35);
   // Frases largas: textoLargo las parte en lineas si no caben (en el movil, seguro)
@@ -323,6 +224,15 @@ function dibujarFin() {
     texto("HAS ESCAPADO", W / 2, y, (vertical ? 44 : 60) * s, "#5a3a10"); y += 60 * s;
     y += parrafo("Subes las escaleras del sótano. Arriba, El Último Trago está vacío y cubierto de polvo.", y, 20 * s, "#7a6040");
     y += parrafo("En la barra hay una paja mordisqueada. Todavía está húmeda.", y, 18 * s, "#8a7050");
+  } else if (finTipo === "compania") {
+    // Final secreto: no juegas, no te vas... te quedas con el
+    const brillo = ctx.createRadialGradient(W / 2, H * 0.3, 10 * s, W / 2, H * 0.3, Math.max(W, H) * 0.7);
+    brillo.addColorStop(0, "rgba(255, 190, 100, 0.35)"); brillo.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = brillo; ctx.fillRect(0, 0, W, H);
+    texto("COMPAÑÍA", W / 2, y, (vertical ? 44 : 60) * s, "#ffcf7a"); y += 60 * s;
+    y += parrafo("No te vas. No juegas. Te quedas sentado.", y, 20 * s, "#e8c99a");
+    y += parrafo("Jeremías deja las cartas en la mesa. Por primera vez en cien años, la lámpara deja de parpadear.", y, 18 * s, "#d4b080");
+    y += parrafo("Nadie gana. Nadie pierde. Y el viejo de la paja, por fin, no está solo.", y, 18 * s, "#c09a68");
   } else {
     texto("HAS PERDIDO", W / 2, y, (vertical ? 44 : 60) * s, "#a01515"); y += 60 * s;
     y += parrafo("Cierras los ojos... y vuelves a despertar en la misma silla.", y, 20 * s, "#888");
@@ -533,15 +443,19 @@ function dibujar() {
     if (tGolpe < 0.4 && stats.opciones.temblor) { const f = (1 - tGolpe / 0.4) * 12 * s; ctx.translate((Math.random() - 0.5) * f, (Math.random() - 0.5) * f); }
     ayuda = null;
     dibujarHabitacion();
+    if (suceso && suceso.tipo === "pasos") dibujarPolvo();
     if (partida) dibujarPartida();
     else if (decidiendoPuerta && !dialogo) dibujarDecisionPuerta();
     else if (eligiendo && !dialogo) dibujarEleccion();
     ctx.restore();
     if (tGolpe < 0.5 && golpe.quien === "j") { ctx.fillStyle = `rgba(160, 0, 0, ${0.35 * (1 - tGolpe / 0.5)})`; ctx.fillRect(0, 0, W, H); }   // destello rojo
+    if (suceso && suceso.tipo === "apagon") dibujarApagon();
     dibujarCartelMesa();
     if (consejo && !dialogo) dibujarConsejo();
     if (ayuda && !dialogo) dibujarAyuda(ayuda);
     if (dialogo) dibujarDialogo();
+    if (pregunta && !dialogo) dibujarPregunta();
+    if (objetoVisto && !dialogo) dibujarObjetoVisto();
     if (verSalir) dibujarPreguntaSalir();
   }
   // Fundido desde negro al entrar en el menu y en los finales

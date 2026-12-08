@@ -23,7 +23,7 @@ try { secretosVistos = Number(localStorage.getItem("vaquero_secretos")) || 0; } 
 let stats = { ganadas: 0, perdidas: 0, finales: {}, logros: {}, mentirasPilladas: 0, clics: {}, opciones: {} };
 try { Object.assign(stats, JSON.parse(localStorage.getItem("vaquero_stats") || "{}")); } catch (e) {}
 // Opciones con sus valores por defecto (si no habia nada guardado)
-stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null }, stats.opciones || {});
+stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null, musica: true, letra: 1, palos: "clasicos" }, stats.opciones || {});
 stats.logros = stats.logros || {}; stats.clics = stats.clics || {}; stats.finales = stats.finales || {};
 function guardarStats() { try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
 
@@ -39,6 +39,13 @@ const LOGROS = [
   { id: "finales",   nombre: "Forastero sin nombre", desc: "Descubre los 3 finales." },
   { id: "curioso",   nombre: "Curioso",              desc: "Toca el cartel, la lámpara y la puerta." },
   { id: "historia",  nombre: "La mesa es tuya",      desc: "Completa las cinco noches del modo historia." },
+  { id: "sintienda", nombre: "Sin ayuda",            desc: "Gana una partida sin usar la tienda." },
+  { id: "racha",     nombre: "En racha",             desc: "Gana 3 partidas seguidas." },
+  { id: "cabezota",  nombre: "Cabezota",             desc: "Pierde 10 partidas. Y sigue volviendo." },
+  { id: "charla",    nombre: "Buena conversación",   desc: "Responde 5 preguntas de Jeremías." },
+  { id: "coleccionista", nombre: "Coleccionista",    desc: "Encuentra los 6 objetos escondidos." },
+  { id: "horabruja", nombre: "Hora bruja",           desc: "Juega a las 3 de la madrugada." },
+  { id: "compania",  nombre: "Compañía",             desc: "Descubre el final secreto." },
 ];
 // Colores del dorso de las cartas: [fondo, adornos]
 const DORSOS = {

@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.8
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.9
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -25,6 +25,11 @@ const DIFICULTADES = {
 // Palos de la baraja de poker
 const PALOS = ["♠", "♥", "♦", "♣"];
 const esRojo = (palo) => palo === "♥" || palo === "♦";
+// Color de cada palo. Con la opcion "4 colores": ♦ azul y ♣ verde (mas facil de distinguir)
+const colorPalo = (palo) => {
+  if (stats.opciones.palos === "colores") return { "♠": "#1b1712", "♥": "#b3191c", "♦": "#1f55b5", "♣": "#2a7a35" }[palo];
+  return esRojo(palo) ? "#b3191c" : "#1b1712";
+};
 
 // Todo lo que dice el vaquero
 const FRASES = {
