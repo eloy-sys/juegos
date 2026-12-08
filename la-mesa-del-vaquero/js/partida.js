@@ -116,12 +116,12 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
     vela: false,         // con la vela encendida no hay trampas
     trampa: null,        // trampa en marcha: { t }
   };
-  if (juego !== "maldita") despues(ESPERA + DUR_MONEDA + 0.6, () => empezarAnim("barajar"));   // el vaquero baraja
+  if (juego !== "maldita" && juego !== "dados") despues(ESPERA + DUR_MONEDA + 0.6, () => empezarAnim("barajar"));   // el vaquero baraja
   despues(ESPERA + DUR_MONEDA, () => sonido("moneda"));
   despues(ESPERA + DUR_MONEDA + 1.2, () => {
     if (!enJuego()) return;
     avisar(gana === "j" ? "Sale tu cara: empiezas tú." : "Sale el sombrero: empieza el vaquero.");
-    if (juego === "maldita") partida.turno = gana;
+    if (juego === "maldita" || juego === "memoria") partida.turno = gana;
     empezarMano();
   });
 }
@@ -147,6 +147,9 @@ function empezarMano() {
   if (p.juego === "duelo") manoDuelo();
   if (p.juego === "maldita") manoMaldita();
   if (p.juego === "mentiroso") manoMentiroso();
+  if (p.juego === "poker") manoPoker();
+  if (p.juego === "dados") manoDados();
+  if (p.juego === "memoria") manoMemoria();
 }
 
 function siguienteMano() {

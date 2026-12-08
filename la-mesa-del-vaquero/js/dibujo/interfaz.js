@@ -51,7 +51,7 @@ function dibujarPartida() {
   const centroY = yT + (vertical ? 128 : 62) * s;        // centro de la mesa
 
   // Mazo a la izquierda (de ahi salen las cartas al repartir)
-  if (p.juego !== "maldita") {
+  if (!["maldita", "dados", "memoria"].includes(p.juego)) {
     const o = puntoOrigen("mazo");
     for (let i = 3; i >= 0; i--) carta(null, o.x - 22 * s + i * 1.5 * s, o.y - 31 * s - i * 1.5 * s, 44 * s, 62 * s, false);
   }
@@ -182,6 +182,12 @@ function dibujarPartida() {
     filaCartas(p.manos.j, filaManoY, cw, ch, true, turnoJ && p.fase === "elegirCarta" ? elegirMentiroso : null);
   }
 
+  // Los juegos del saloon dibujan su propia mesa (en sus archivos de js/juegos/)
+  const g = { yT, centroY, filaManoY, filaBotonesY, cw, ch, turnoJ, filaCartas, botonesApuesta };
+  if (p.juego === "poker") dibujarMesaPoker(g);
+  if (p.juego === "dados") dibujarMesaDados(g);
+  if (p.juego === "memoria") dibujarMesaMemoria(g);
+
   // Todo o nada en marcha: que se vea bien
   if (p.apuestaVida) texto("TODO O NADA: quien pierda esta mano, pierde una vida", W / 2, vertical ? yT - 62 * s : 84 * s, 16 * s, "#ff6b4a");
 
@@ -250,17 +256,20 @@ function dibujarReglas(juego) {
 // El vaquero pregunta a que jugar (la dificultad ya la elegiste al pulsar JUGAR)
 function dibujarEleccion() {
   const yT = mesaY();
-  const bw = Math.min(640 * s, W - 20 * s), bh = (vertical ? 54 : 44) * s, hueco = 8 * s;
+  const hueco = 8 * s;
   texto("¿A qué quieres jugar?", W / 2, yT + 26 * s, 22 * s, "#f3e3c0");
   texto(`Dificultad: ${DIFICULTADES[dificultad].nombre}`, W / 2, yT + 50 * s, 14 * s, dificultad === "pesadilla" ? "#e05050" : "#c9ad78", "center", false);
-  Object.entries(JUEGOS).forEach(([clave, j], i) => {
-    const y = yT + 66 * s + i * (bh + hueco);
-    const bloqueado = clave === "mentiroso" && !mentirosoDesbloqueado();   // se ve, pero no se puede pulsar
+  // Siete juegos en dos columnas (los bloqueados se ven, pero no se pueden pulsar)
+  const lista = Object.entries(JUEGOS);
+  const col = Math.min(330 * s, (W - 30 * s) / 2), alto = (vertical ? 58 : 48) * s;
+  lista.forEach(([clave, j], i) => {
+    const solo = i === lista.length - 1 && lista.length % 2 === 1;   // el ultimo, si es impar, va centrado
+    const x = solo ? W / 2 - col / 2 : W / 2 + (i % 2 === 0 ? -col - 5 * s : 5 * s);
+    const y = yT + 66 * s + Math.floor(i / 2) * (alto + hueco);
+    const bloqueado = juegoBloqueado(clave);
     const nombre = bloqueado ? "???" : j.nombre;
-    const desc = bloqueado ? `Descubre los 3 finales para desbloquearlo (${Object.keys(stats.finales).length}/3)` : j.desc;
-    const jugar = () => elegirJuego(clave);
-    if (vertical) boton(nombre, W / 2 - bw / 2, y, bw, bh, jugar, !bloqueado, desc);   // en vertical, en dos lineas
-    else boton(`${nombre}  —  ${desc}`, W / 2 - bw / 2, y, bw, bh, jugar, !bloqueado);
+    const desc = !bloqueado ? j.desc : clave === "mentiroso" ? `Descubre los 3 finales (${Object.keys(stats.finales).length}/3)` : "Gánale una partida para abrirlo";
+    boton(nombre, x, y, col, alto, () => elegirJuego(clave), !bloqueado, desc);
   });
   if (derrotasVaquero > 0) texto(`Partidas que le has ganado: ${derrotasVaquero}`, W / 2, H - 12 * s, 13 * s, "#8a7a60");
 }

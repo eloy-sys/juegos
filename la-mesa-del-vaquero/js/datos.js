@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.10
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.11
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -95,7 +95,13 @@ const JUEGOS = {
   duelo:   { nombre: "Duelo al Sol",      desc: "Carta boca abajo, apuesta y revela. Gana la más alta." },
   maldita: { nombre: "La Baraja Maldita", desc: "Roba cartas sin sacar la calavera." },
   mentiroso: { nombre: "El Mentiroso",    desc: "Di qué carta tienes... o miente." },
+  poker:   { nombre: "Póker de 3",        desc: "Tres cartas, un cambio y una apuesta." },
+  dados:   { nombre: "Dados del Cuervo",  desc: "Tira y suma... hasta que salga la calavera." },
+  memoria: { nombre: "Memoria Maldita",   desc: "Encuentra parejas. No levantes las dos calaveras." },
 };
+// Los juegos del saloon (poker, dados y memoria) se desbloquean al ganarle una partida
+const JUEGOS_NUEVOS = ["poker", "dados", "memoria"];
+const juegoBloqueado = (clave) => (clave === "mentiroso" && !mentirosoDesbloqueado()) || (JUEGOS_NUEVOS.includes(clave) && stats.ganadas < 1);
 // El Mentiroso solo aparece cuando has visto los 3 finales
 const mentirosoDesbloqueado = () => Object.keys(stats.finales).length >= 3;
 
@@ -139,11 +145,31 @@ const REGLAS = {
     "Si dice «¡Mentira!», se da la vuelta a la carta: si mentiste, pagas 2. Si era verdad, paga 2 quien acusó.",
     "Jeremías recuerda tus mentiras. Y cuando él miente... a veces suda.",
   ],
+  poker: [
+    "Cada uno tiene 3 cartas. Puedes cambiar las que quieras UNA vez (tócalas y pulsa Cambiar).",
+    "Quien abre apuesta de 1 a 3 fichas. El otro ve la apuesta o se retira (y pierde 1 ficha).",
+    "Si se ve, se enseñan las cartas. De mejor a peor: Escalera de color, Trío, Escalera, Color, Pareja, Carta alta.",
+    "Escalera: tres seguidas (como 4-5-6). Color: las tres del mismo palo. El As es la carta más alta.",
+    "Con buena mano, a Jeremías se le escapa una sonrisa... o eso quiere que creas.",
+  ],
+  dados: [
+    "En tu turno tiras el dado y vas sumando en el BOTE. Puedes tirar las veces que quieras.",
+    "PLANTARSE: guardas el bote en tus puntos y pasa el turno.",
+    "Si sale la CALAVERA (el 1), pierdes el bote de ese turno y pasa el turno.",
+    "El primero que llega a 12 puntos gana la mano y cobra 2 fichas.",
+  ],
+  memoria: [
+    "12 cartas boca abajo: 5 parejas y 2 calaveras. Por turnos, levantáis dos cartas.",
+    "Si son pareja, el otro te paga 1 ficha y vuelves a levantar.",
+    "Si no, se dan la vuelta y le toca al otro. ¡Acuérdate de dónde estaban!",
+    "Si levantas LAS DOS calaveras en el mismo turno, pierdes una vida.",
+    "Jeremías tiene buena memoria... en Pesadilla, casi perfecta.",
+  ],
   // (las explicaciones del vaquero la primera vez que juegas a cada juego estan en EXPLICACION, mas abajo)
   // Cosas que valen para todos los juegos
   extras: [
     "TIENDA (a la izquierda): Lupa, Whisky y Vela. Cada una se usa una vez por partida, cuando te toca decidir.",
-    "TODO O NADA (Veintiuno y Duelo): una vez por partida puedes jugarte una vida en vez de fichas.",
+    "TODO O NADA (Veintiuno, Duelo y Póker): una vez por partida puedes jugarte una vida en vez de fichas.",
     "En Pesadilla, Jeremías hace trampas. Si ves brillar una carta en su manga, ¡pulsa sobre él!",
   ],
 };
@@ -174,6 +200,21 @@ const EXPLICACION = {
     "Pones una carta boca abajo y dices cuánto vale. Puedes decir la verdad... o mentir.",
     "Si te creo, cobras. Si digo «¡Mentira!» y era mentira, pagas 2. Si era verdad, pago yo.",
     "Y te aviso: me acuerdo de todas tus mentiras.",
+  ],
+  poker: [
+    "Póker de tres cartas. Lo jugaban los buscadores de oro cuando no tenían tiempo para más.",
+    "Toca las cartas que no te gusten y cámbialas. Solo una vez.",
+    "Luego se apuesta, y quien no se fíe se retira. Pareja, color, escalera, trío... ya lo verás.",
+  ],
+  dados: [
+    "Los Dados del Cuervo. Tiras, y lo que sale se suma a tu bote.",
+    "Puedes seguir tirando o plantarte y guardarlo. Pero si sale la calavera... adiós bote.",
+    "El primero que llegue a 12, cobra. Es un juego de saber cuándo parar, forastero. Como la vida.",
+  ],
+  memoria: [
+    "Memoria Maldita. Doce cartas boca abajo. Cinco parejas... y dos calaveras.",
+    "Levantas dos. Si son pareja, cobras y repites. Si no, me toca a mí.",
+    "Y si levantas las dos calaveras a la vez, pierdes una vida. Yo no olvido dónde están. ¿Y tú?",
   ],
 };
 // Consejos que salen UNA sola vez, la primera vez que pasa algo (como un tutorial que no molesta)

@@ -75,6 +75,9 @@ function decidesTu() {
   if (p.juego === "duelo") return ["elegir", "apuesta", "responder"].includes(p.fase);
   if (p.juego === "maldita") return p.fase === "turno" && p.turno === "j";
   if (p.juego === "mentiroso") return ["elegirCarta", "decir", "creer"].includes(p.fase);
+  if (p.juego === "poker") return ["cambiar", "apuesta", "responder"].includes(p.fase);
+  if (p.juego === "dados") return p.fase === "turno" && p.turno === "j";
+  if (p.juego === "memoria") return p.fase === "elegir" && p.turno === "j" && p.elegidas.length === 0;
   return false;
 }
 function puedeUsar(obj) {
@@ -85,6 +88,7 @@ function puedeUsar(obj) {
     if (p.juego === "veintiuno") return !!p.manos;
     if (p.juego === "maldita") return !p.visto.j && p.mazo.length > 0;
     if (p.juego === "mentiroso") return p.fase === "creer";
+    if (p.juego === "dados") return false;   // a los dados no se les puede mirar nada
   }
   return true;
 }
@@ -110,6 +114,8 @@ function usarObjeto(obj) {
     }
     if (p.juego === "maldita") { p.visto.j = true; avisar(`La lupa te deja ver la carta de arriba: ${nombreCarta(p.mazo[p.mazo.length - 1])}`); }
     if (p.juego === "mentiroso") p.cartaDecl._lupa = true;
+    if (p.juego === "poker") p.manos.v.forEach((c) => { c._lupa = true; });
+    if (p.juego === "memoria") { p.lupaHasta = tiempoTotal + 3; avisar("La lupa te enseña dónde están las calaveras... 3 segundos."); }
     comentar("Deja de mirar mis cartas con ese trasto.");
   }
 }

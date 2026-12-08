@@ -197,7 +197,7 @@ function dibujarMedida() {
     boton(">", derecha - 42 * s, yy - 16 * s, 42 * s, 32 * s, () => { cambiar(1); guardarStats(); });
   };
   const rodar = (lista, actual, d) => lista[(lista.indexOf(actual) + d + lista.length) % lista.length];
-  const juegos = Object.keys(JUEGOS).filter((k) => k !== "mentiroso" || mentirosoDesbloqueado());
+  const juegos = Object.keys(JUEGOS).filter((k) => !juegoBloqueado(k));
   fila(0, "Juego", JUEGOS[md.juego].nombre, (d) => { md.juego = rodar(juegos, md.juego, d); });
   fila(1, "Dificultad", DIFICULTADES[md.dif].nombre, (d) => { md.dif = rodar(Object.keys(DIFICULTADES), md.dif, d); });
   fila(2, "Tus vidas", "♥".repeat(md.vidasJ), (d) => { md.vidasJ = entre(md.vidasJ + d, 1, 5); });
