@@ -37,7 +37,7 @@ function maxApuesta() {
 // ¿Que manía tiene ahora el vaquero? "nervioso", "confiado" o null. En Pesadilla, cara de poker siempre.
 function ticVaquero() {
   const p = partida;
-  if (escena !== "mesa" || !p || p.terminada || dificultad === "pesadilla") return null;
+  if (escena !== "mesa" || !p || p.terminada || p.dos || dificultad === "pesadilla") return null;
   if (p.fase === "fin" || p.fase === "moneda") return null;
   if (p.juego === "veintiuno") {
     if (!p.manos || p.fase !== "juego") return null;
@@ -56,8 +56,8 @@ function pagarMano(quien, n, texto) {
   const p = partida;
   if (p.apuestaVida) {
     p.apuestaVida = false;
-    if (quien === "v") conseguirLogro("todo");
-    perderVida(quien, texto + (quien === "j" ? " · Todo o nada: ¡pierdes una vida!" : " · Todo o nada: ¡el vaquero pierde una vida!"));
+    if (quien === "v" && !p.dos) conseguirLogro("todo");
+    perderVida(quien, texto + (p.dos ? ` · Todo o nada: ¡${nombreJugador(quien)} pierde una vida!` : quien === "j" ? " · Todo o nada: ¡pierdes una vida!" : " · Todo o nada: ¡el vaquero pierde una vida!"));
   } else perderFichas(quien, n, texto);
 }
 

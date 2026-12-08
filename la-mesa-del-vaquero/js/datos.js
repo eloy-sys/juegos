@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.9
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.10
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.

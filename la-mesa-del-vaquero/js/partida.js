@@ -1,7 +1,7 @@
 // ---------- ESCENAS ----------
 let sonidosPres = {};   // sonidos de la presentacion del menu que ya han sonado
 function cambiarEscena(nueva) {
-  if (nueva === "menu") { sonidosPres = {}; historia = null; }   // en el menu ya no estas en ninguna noche
+  if (nueva === "menu") { sonidosPres = {}; historia = null; modo = null; }   // en el menu ya no estas en ninguna noche
   escena = nueva;
   tiempoEscena = 0;
   if (nueva === "menu" && !introMenuHecha && stats.presentacionVista) presentacionCorta();   // ya la has visto: version corta
@@ -90,15 +90,22 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
   esconderObjeto();   // a veces aparece un objeto escondido en la habitacion
   suceso = null;
   const ESPERA = 2.8;
-  cartelMesa = historia
+  cartelMesa = opciones.cartel ? Object.assign({ t: tiempoTotal + 0.3 }, opciones.cartel)
+    : historia
     ? { t: tiempoTotal + 0.3, arriba: `NOCHE ${historia.noche + 1}`, nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: NOCHES[historia.noche].titulo }
     : { t: tiempoTotal + 0.3, arriba: revancha ? "LA REVANCHA" : "JEREMÍAS TE RETA A", nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: `Dificultad: ${DIFICULTADES[dif].nombre}` };
   despues(0.3, () => sonido("golpe"));
+  // Reglas especiales (noches, modos extra): vidas, fichas, sin tienda, dos jugadores...
+  const vj = opciones.vidasJ || d.vidasJ, vv = opciones.vidasV || d.vidasV, fi = opciones.fichas || FICHAS_INICIALES;
   partida = {
     juego,
-    vidas: { j: d.vidasJ, v: opciones.vidasV || d.vidasV },          // en algunas noches el vaquero tiene vidas de mas
-    vidasMax: { j: d.vidasJ, v: opciones.vidasV || d.vidasV },
-    fichas: { j: FICHAS_INICIALES, v: FICHAS_INICIALES },
+    vidas: { j: vj, v: vv },
+    vidasMax: { j: Math.max(vj, opciones.vidasMaxJ || 0), v: vv },
+    fichasIni: fi,
+    fichas: { j: fi, v: fi },
+    sinTienda: !!opciones.sinTienda,
+    dos: !!opciones.dos,   // dos jugadores en el mismo movil (lado = de quien son las cartas que se ven)
+    lado: "j",
     terminada: false,
     empieza: gana,      // quien empieza la proxima mano (despues se va turnando)
     fase: "moneda",
@@ -155,22 +162,26 @@ function perderFichas(quien, n, texto) {
   for (let i = 0; i < real; i++) fichasVolando.push({ t: tiempoTotal + i * 0.12, de: quien });   // animacion
   sonido("ficha");
   avisar(texto);
-  if (p.fichas[quien] <= 0) perderVida(quien, texto + (quien === "j" ? " · Sin fichas: ¡pierdes una vida!" : " · El vaquero se queda sin fichas: ¡pierde una vida!"));
+  const sinFichas = p.dos ? ` · ¡${nombreJugador(quien)} se queda sin fichas y pierde una vida!`
+    : quien === "j" ? " · Sin fichas: ¡pierdes una vida!" : " · El vaquero se queda sin fichas: ¡pierde una vida!";
+  if (p.fichas[quien] <= 0) perderVida(quien, texto + sinFichas);
 }
 
 function perderVida(quien, texto) {
   const p = partida;
   if (p.terminada) return;
   p.vidas[quien]--;
-  p.fichas.j = FICHAS_INICIALES;   // los dos vuelven a empezar con fichas
-  p.fichas.v = FICHAS_INICIALES;
+  p.fichas.j = p.fichasIni;   // los dos vuelven a empezar con fichas
+  p.fichas.v = p.fichasIni;
   sonido("vida");
   golpe = { t: tiempoTotal, quien };
   avisar(texto);
   if (quien === "j" && movil() && navigator.vibrate) navigator.vibrate([150, 80, 250]);   // el movil vibra (solo en Android)
-  if (quien === "j" && p.vidas.j > 0) despues(3, () => darConsejo("vida"));
+  if (quien === "j" && p.vidas.j > 0 && !p.dos) despues(3, () => darConsejo("vida"));
   if (p.vidas[quien] === 1) {   // ¡ultima vida! cartel dramatico y latido
-    cartelMesa = quien === "j"
+    cartelMesa = p.dos
+      ? { t: tiempoTotal + 1.2, arriba: nombreJugador(quien).toUpperCase(), nombre: "ÚLTIMA VIDA", abajo: "Una mano más y se acabó" }
+      : quien === "j"
       ? { t: tiempoTotal + 1.2, arriba: "¡CUIDADO, FORASTERO!", nombre: "ÚLTIMA VIDA", abajo: "Una mano más y se acabó" }
       : { t: tiempoTotal + 1.2, arriba: "JEREMÍAS CUERVO", nombre: "ÚLTIMA VIDA", abajo: "«Ahora sí que voy en serio»" };
     despues(1.2, () => { sonido("golpe"); sonido("latido"); });
@@ -185,6 +196,11 @@ function perderVida(quien, texto) {
 // El vaquero reacciona cuando gana o pierde una mano
 // Cuando el vaquero te gana una mano, te cuenta el siguiente secreto de su pasado
 function reaccionar(ganador) {
+  if (partida && partida.dos) {   // dos jugadores: Jeremias solo mira y comenta
+    ponerGesto(Math.random() < 0.5 ? "risa" : "sorpresa");
+    comentar(azar(["Je. Buena mano.", "Eso ha dolido.", "Interesante...", "Seguid, seguid. Me encanta mirar.", "Uy, uy, uy."]));
+    return;
+  }
   if (ganador === "v" && Math.random() < 0.45) ponerGesto("risa");      // a veces se rie cuando te gana
   if (ganador === "j" && Math.random() < 0.5 && humor() !== "loco") ponerGesto("sorpresa");   // o se sorprende cuando pierde
   if (ganador === "v") {
@@ -202,15 +218,18 @@ function reaccionar(ganador) {
 
 function finPartida(ganador) {
   esperas = [];
-  if (partida) apuntarPartida(partida.juego, ganador === "j");   // estadisticas por juego y rachas
   verReglas = false;
+  // Dos jugadores y "a tu medida" no cuentan para estadisticas ni logros
+  if (modo && (modo.tipo === "dos" || modo.tipo === "medida")) { finModo(ganador); return; }
+  if (partida) apuntarPartida(partida.juego, ganador === "j");   // estadisticas por juego y rachas
   if (ganador === "j") {
-    derrotasVaquero++;
+    if (!modo) derrotasVaquero++;   // en los modos extra no se enfada ni se abre la puerta
     stats.ganadas++; guardarStats();
     conseguirLogro("victoria");
     if (partida && partida.vidas.j === partida.vidasMax.j) conseguirLogro("intocable");
     if (dificultad === "pesadilla") conseguirLogro("pesadilla");
     if (historia) { finNoche("j"); return; }
+    if (modo) { finModo("j"); return; }
     const n = derrotasVaquero;
     if (n >= 4) decir(FRASES.derrota4, empezarMuerte);
     else if (n === 3) decir(FRASES.derrota3, () => { partida = null; decidiendoPuerta = true; });
@@ -218,6 +237,7 @@ function finPartida(ganador) {
   } else {
     stats.perdidas++; guardarStats();
     if (historia) { finNoche("v"); return; }
+    if (modo) { finModo("v"); return; }
     decir(FRASES.vaqueroGana, () => { partida = null; finTipo = "perder"; cambiarEscena("fin"); });
   }
 }

@@ -116,7 +116,7 @@ function dibujarMenu() {
     boton("HISTORIA", W / 2 + 10 * s, yb, 220 * s, 56 * s, () => { panel = "historia"; });
   }
   // Fila de botones pequenos: leyenda, diario, logros, opciones y creditos (en movil, en dos filas)
-  const fila = [["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }],
+  const fila = [...(trastiendaVista() ? [["EXTRAS", () => { panel = "extras"; }]] : []), ["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }],
                 ["Récords", () => { panel = "records"; }], ["Opciones", () => { panel = "opciones"; }], ["Créditos", () => cambiarEscena("creditos")]];
   const altoFila = (vertical ? 42 : 36) * s;
   const nFilas = filaBotones(fila.map(([t, f]) => ({ t, w: 118 * s, accion: f })), yb + 68 * s, altoFila, 10 * s);
@@ -133,6 +133,9 @@ function dibujarMenu() {
     : "Todo con el ratón · Clic, Espacio o Enter: pasar texto · M: sonido · F: pantalla completa · Esc: salir de la mesa";
   texto(ayudaTeclas, W / 2, H - 20 * s, 13 * s, "#8a7a60", "center", false);
   ctx.globalAlpha = 1;
+  if (!panel) dibujarPuertaSecreta();   // al completar la historia, la puerta brilla
+  if (panel === "extras") dibujarExtras();
+  if (panel === "medida") dibujarMedida();
   if (panel === "dificultad") dibujarDificultad();
   if (panel === "historia") dibujarPanelHistoria();
   if (panel === "leyenda") dibujarLeyenda();
@@ -436,6 +439,8 @@ function dibujar() {
   else if (escena === "fin") dibujarFin();
   else if (escena === "creditos") dibujarCreditos();
   else if (escena === "noche") dibujarPantallaNoche();
+  else if (escena === "trastienda") dibujarTrastienda();
+  else if (escena === "resultado") dibujarResultado();
   else if (escena === "mesa") {
     // Temblor de pantalla durante 0.4 s cuando alguien pierde una vida
     const tGolpe = golpe ? tiempoTotal - golpe.t : 99;

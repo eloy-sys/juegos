@@ -30,7 +30,7 @@ function actualizar(dt) {
   // Consejos de la primera partida: la tienda al poco de empezar y, mas tarde, el todo o nada
   if (escena === "mesa" && enJuego() && !dialogo && !consejo && !cartelMesa && partida.fase !== "moneda") {
     const desde = tiempoTotal - partida.moneda.t;
-    if (desde > 5) darConsejo("tienda");
+    if (desde > 5 && !partida.sinTienda && !partida.dos) darConsejo("tienda");
     if (desde > 25 && (partida.juego === "veintiuno" || partida.juego === "duelo")) darConsejo("todo");
   }
 

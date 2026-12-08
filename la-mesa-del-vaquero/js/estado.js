@@ -46,6 +46,9 @@ const LOGROS = [
   { id: "coleccionista", nombre: "Coleccionista",    desc: "Encuentra los 6 objetos escondidos." },
   { id: "horabruja", nombre: "Hora bruja",           desc: "Juega a las 3 de la madrugada." },
   { id: "compania",  nombre: "Compañía",             desc: "Descubre el final secreto." },
+  { id: "trastienda", nombre: "La puerta de atrás",  desc: "Descubre el saloon de arriba." },
+  { id: "superviviente", nombre: "Superviviente",   desc: "Aguanta 5 rondas en Supervivencia." },
+  { id: "reto",      nombre: "Reto cumplido",        desc: "Supera un reto del día." },
 ];
 // Colores del dorso de las cartas: [fondo, adornos]
 const DORSOS = {

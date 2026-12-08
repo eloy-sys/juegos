@@ -23,7 +23,7 @@ function manoVeintiuno() {
   p.manos = null;
   p.turno = p.empieza;     // quien empieza esta mano, tambien decide la apuesta
   p.empieza = otro(p.empieza);
-  if (p.turno === "j") p.fase = "apuesta";   // eliges cuanto apostar
+  if (p.turno === "j" || p.dos) p.fase = "apuesta";   // eliges cuanto apostar (con dos jugadores, apuesta el que empieza)
   else {
     p.fase = "apuestaVaquero";
     despues(PAUSA_VAQUERO, () => {
@@ -48,8 +48,8 @@ function apostarVeintiuno(n) {
   p.restantes = 1;          // cartas que le quedan por jugar al del turno
   p.espejoPendiente = false;
   p.fase = "juego";
-  avisar(`Apuesta: ${n} ficha${n > 1 ? "s" : ""}. ${p.turno === "j" ? "Empiezas tú." : "Empieza el vaquero."}`);
-  if (p.turno === "v") despues(PAUSA_VAQUERO + 0.6, turnoVaqueroVeintiuno);
+  avisar(`Apuesta: ${n} ficha${n > 1 ? "s" : ""}. ${p.dos ? `Empieza el ${nombreJugador(p.turno)}.` : p.turno === "j" ? "Empiezas tú." : "Empieza el vaquero."}`);
+  if (p.turno === "v" && !p.dos) despues(PAUSA_VAQUERO + 0.6, turnoVaqueroVeintiuno);
 }
 
 function jugarVeintiuno(quien, idx) {
@@ -65,12 +65,12 @@ function jugarVeintiuno(quien, idx) {
 
   if (p.total > LIMITE) {
     p.fase = "fin";
-    pagarMano(quien, p.apuesta, (quien === "j" ? `¡Te pasas de ${LIMITE}!` : `¡El vaquero se pasa de ${LIMITE}!`) + ` (${p.total})`);
+    pagarMano(quien, p.apuesta, (p.dos ? `¡El ${nombreJugador(quien)} se pasa de ${LIMITE}!` : quien === "j" ? `¡Te pasas de ${LIMITE}!` : `¡El vaquero se pasa de ${LIMITE}!`) + ` (${p.total})`);
     reaccionar(otro(quien));
     siguienteMano();
     return;
   }
-  avisar(`${quien === "j" ? "Juegas" : "El vaquero juega"} ${nombreCarta(c)}`);
+  avisar(`${p.dos ? nombreJugador(quien) + " juega" : quien === "j" ? "Juegas" : "El vaquero juega"} ${nombreCarta(c)}`);
 
   p.restantes--;
   if (p.restantes <= 0) {
@@ -78,7 +78,7 @@ function jugarVeintiuno(quien, idx) {
     p.restantes = p.espejoPendiente ? 2 : 1;
     p.espejoPendiente = false;
   }
-  if (p.turno === "v") despues(PAUSA_VAQUERO, turnoVaqueroVeintiuno);
+  if (p.turno === "v" && !p.dos) despues(PAUSA_VAQUERO, turnoVaqueroVeintiuno);
 }
 
 // Cerebro del vaquero en El Veintiuno

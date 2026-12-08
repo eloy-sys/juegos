@@ -7,10 +7,10 @@ function dibujarPartida() {
   const turnoJ = !dialogo && !p.terminada && !verReglas;
 
   // Marcadores
-  texto("TÚ", 20 * s, 26 * s, 18 * s, "#f3e3c0", "left");
+  texto(p.dos ? "JUGADOR 1" : "TÚ", 20 * s, 26 * s, 18 * s, "#f3e3c0", "left");
   texto(corazones(p.vidas.j, p.vidasMax.j), 20 * s, 52 * s, 22 * s, "#d33", "left");
   texto(`${p.fichas.j} fichas`, 20 * s, 78 * s, 16 * s, "#e0c060", "left");
-  texto("VAQUERO", W - 20 * s, 26 * s, 18 * s, "#f3e3c0", "right");
+  texto(p.dos ? "JUGADOR 2" : "VAQUERO", W - 20 * s, 26 * s, 18 * s, "#f3e3c0", "right");
   texto(corazones(p.vidas.v, p.vidasMax.v), W - 20 * s, 52 * s, 22 * s, "#d33", "right");
   texto(`${p.fichas.v} fichas`, W - 20 * s, 78 * s, 16 * s, "#e0c060", "right");
   const colorDif = dificultad === "pesadilla" ? "#e05050" : "#d9b26a";
@@ -65,7 +65,7 @@ function dibujarPartida() {
     if (!p.todoUsado) lista.push({ t: "Todo o nada (1 vida)", w: 190 * s, activo: turnoJ, accion: () => {
       p.todoUsado = true;
       p.apuestaVida = true;
-      comentar("¿Tu vida contra la mía? Je... Acepto.");
+      comentar(p.dos ? "¿Una vida entera? Je. Esto se pone bueno." : "¿Tu vida contra la mía? Je... Acepto.");
       accion(1);
     } });
     filaBotones(lista, filaBotonesY, 38 * s, 12 * s);
@@ -77,21 +77,28 @@ function dibujarPartida() {
     lista.forEach((c, i) => carta(c, W / 2 - total / 2 + i * (w + hueco), y, w, h, boca, alClic ? () => alClic(i) : null));
   };
 
-  if (p.juego === "veintiuno") {
+  // Dos jugadores: las cartas de abajo son las del que tiene el movil (lado). Si le toca al otro, telon.
+  const yo = p.dos ? p.lado : "j";
+  let telon = null;
+  if (p.dos && (p.fase === "apuesta" || p.fase === "juego") && p.turno !== yo) telon = p.turno;
+  if (p.juego === "veintiuno" && telon) {
+    // no se dibujan las manos: el telon lo tapa todo (mas abajo)
+  } else if (p.juego === "veintiuno") {
     if (p.fase === "apuesta") {
-      texto("¿Cuánto apuestas en esta mano?", W / 2, centroY, 22 * s, "#f3e3c0");
+      texto(p.dos ? `${nombreJugador(yo)}: ¿cuánto apuestas?` : "¿Cuánto apuestas en esta mano?", W / 2, centroY, 22 * s, "#f3e3c0");
       botonesApuesta(apostarVeintiuno);
     } else if (p.fase === "apuestaVaquero") {
       texto("El vaquero está decidiendo cuánto apostar...", W / 2, centroY, 20 * s, "#aaa");
     } else if (p.manos) {
-      filaCartas(p.manos.v, yT + 6 * s, 34 * s, 48 * s, false);
+      filaCartas(p.manos[otro(yo)], yT + 6 * s, 34 * s, 48 * s, false);
       texto(`${p.total}`, W / 2 - 50 * s, centroY, 46 * s, p.total >= LIMITE - 4 ? "#ff6b4a" : "#f3e3c0");
       texto(`/ ${LIMITE}`, W / 2 - 50 * s, centroY + 34 * s, 16 * s, "#c8b88a");
       if (p.ultima) carta(p.ultima, W / 2 + 20 * s, centroY - 40 * s, 56 * s, 80 * s, true);
-      const miTurno = turnoJ && p.fase === "juego" && p.turno === "j";
-      if (miTurno) texto(p.restantes > 1 ? "Tu turno: juega 2 cartas (¡espejo!)" : "Tu turno: elige una carta", W / 2, filaBotonesY + 18 * s, 18 * s, "#ffd36b");
+      const miTurno = turnoJ && p.fase === "juego" && p.turno === yo;
+      const quienTurno = p.dos ? nombreJugador(yo) : "Tu turno";
+      if (miTurno) texto(p.restantes > 1 ? `${quienTurno}: juega 2 cartas (¡espejo!)` : `${quienTurno}: elige una carta`, W / 2, filaBotonesY + 18 * s, 18 * s, "#ffd36b");
       else if (p.fase === "juego") texto("Turno del vaquero...", W / 2, filaBotonesY + 18 * s, 18 * s, "#aaa");
-      filaCartas(p.manos.j, filaManoY, cw, ch, true, miTurno ? (i) => jugarVeintiuno("j", i) : null);
+      filaCartas(p.manos[yo], filaManoY, cw, ch, true, miTurno ? (i) => jugarVeintiuno(yo, i) : null);
       texto(`Apuesta: ${p.apuesta}`, W - 20 * s, filaBotonesY + 18 * s, 15 * s, "#e0c060", "right");
     }
   }
@@ -187,9 +194,9 @@ function dibujarPartida() {
     ctx.beginPath(); ctx.ellipse(vx, vy - 31 * s, 4 * s, 8 * s * llama, 0, 0, Math.PI * 2); ctx.fill();
   }
 
-  // La tienda del sotano: tres objetos a la izquierda
-  texto("TIENDA", 20 * s, 112 * s, 13 * s, "#c9ad78", "left");
-  Object.entries(TIENDA).forEach(([clave, o], i) => {
+  // La tienda del sotano: tres objetos a la izquierda (cerrada en algunos modos)
+  if (!p.sinTienda && !p.dos) texto("TIENDA", 20 * s, 112 * s, 13 * s, "#c9ad78", "left");
+  if (!p.sinTienda && !p.dos) Object.entries(TIENDA).forEach(([clave, o], i) => {
     const bx = 10 * s, by = 124 * s + i * 36 * s, bw = (vertical ? 116 : 138) * s, bh = 30 * s;
     const etiqueta = p.usados[clave] ? `${o.nombre} (usada)` : `${o.nombre} (${o.precio ? o.precio + " ficha" + (o.precio > 1 ? "s" : "") : "gratis"})`;
     boton(etiqueta, bx, by, bw, bh, () => usarObjeto(clave), puedeUsar(clave));
@@ -222,6 +229,7 @@ function dibujarPartida() {
     texto(aviso.texto, W / 2, yT - 26 * s, 17 * s, "#fff");
   }
 
+  if (telon && !dialogo) dibujarTelon(telon);
   if (verReglas) dibujarReglas(p.juego);
 }
 
