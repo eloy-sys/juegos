@@ -1,0 +1,63 @@
+// ---------- SONIDO (se fabrica con codigo, sin archivos) ----------
+let audio = null, silencio = false;
+function iniciarAudio() {
+  if (!audio) {
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      audio.maestro = audio.createGain();   // volumen general: todos los sonidos pasan por aqui
+      audio.maestro.connect(audio.destination);
+    } catch (e) { audio = null; }
+  }
+  if (audio && audio.state === "suspended") audio.resume();
+}
+function ruido(dur, vol, freq, tipoFiltro = "highpass") {
+  const n = Math.floor(audio.sampleRate * dur);
+  const buf = audio.createBuffer(1, n, audio.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const src = audio.createBufferSource(); src.buffer = buf;
+  const f = audio.createBiquadFilter(); f.type = tipoFiltro; f.frequency.value = freq;
+  const g = audio.createGain(); g.gain.value = vol;
+  src.connect(f); f.connect(g); g.connect(audio.maestro); src.start();
+}
+function tono(freq, dur, vol, tipo = "sine", freqFinal = null) {
+  const o = audio.createOscillator(); o.type = tipo;
+  o.frequency.setValueAtTime(freq, audio.currentTime);
+  if (freqFinal) o.frequency.exponentialRampToValueAtTime(freqFinal, audio.currentTime + dur);
+  const g = audio.createGain();
+  g.gain.setValueAtTime(vol, audio.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+  o.connect(g); g.connect(audio.maestro); o.start(); o.stop(audio.currentTime + dur);
+}
+function sonido(nombre) {
+  if (!audio || silencio) return;
+  try {
+    audio.maestro.gain.value = stats.opciones.volumen;   // el volumen de las opciones
+    if (nombre === "carta") ruido(0.07, 0.25, 2500);
+    if (nombre === "ficha") { tono(1800, 0.05, 0.08); setTimeout(() => tono(2300, 0.05, 0.06), 60); }
+    if (nombre === "letra") {   // la "voz" del vaquero cambia con su humor
+      const h = humor();
+      const base = h === "enfadado" ? 115 : h === "suplica" ? 230 : h === "loco" ? 90 + Math.random() * 260 : 170;
+      tono(base + Math.random() * 40, 0.03, 0.025, "square");
+    }
+    if (nombre === "tic") tono(1400, 0.02, 0.012, "square");                 // reloj de pared
+    if (nombre === "tac") tono(1050, 0.02, 0.012, "square");
+    if (nombre === "tecla") tono(800 + Math.random() * 300, 0.025, 0.04, "square");          // maquina de escribir
+    if (nombre === "viento") ruido(2.5, 0.035, 350, "lowpass");             // rafaga de viento
+    if (nombre === "crujido") tono(80 + Math.random() * 40, 0.25, 0.03, "sawtooth", 50);   // la madera cruje
+    if (nombre === "boton") tono(600, 0.04, 0.05);
+    if (nombre === "vida") tono(220, 0.5, 0.2, "triangle", 110);
+    if (nombre === "clac") { ruido(0.05, 0.6, 1500); setTimeout(() => ruido(0.07, 0.6, 800), 140); tono(90, 0.12, 0.3); }
+    if (nombre === "bang") { ruido(1.0, 1.0, 120, "lowpass"); ruido(0.3, 0.8, 1000); tono(60, 0.7, 0.6, "sine", 30); }
+    if (nombre === "puerta") { tono(170, 1.4, 0.12, "sawtooth", 85); }
+    if (nombre === "moneda") { tono(2600, 0.25, 0.08); setTimeout(() => tono(3100, 0.4, 0.06), 90); }
+    if (nombre === "logro") { tono(660, 0.15, 0.08, "triangle"); setTimeout(() => tono(880, 0.15, 0.08, "triangle"), 120); setTimeout(() => tono(1320, 0.35, 0.08, "triangle"), 240); }
+    if (nombre === "latido") { tono(60, 0.15, 0.25); setTimeout(() => tono(52, 0.18, 0.2), 180); }   // corazon: pum-pum
+    if (nombre === "zumbido") tono(55, 3.5, 0.04, "sawtooth", 50);                                   // nota grave de tension
+    if (nombre === "pillado") { tono(300, 0.1, 0.15, "square"); setTimeout(() => tono(600, 0.25, 0.15, "square"), 100); }
+    if (nombre === "trago") { ruido(0.3, 0.08, 600, "lowpass"); setTimeout(() => ruido(0.25, 0.06, 500, "lowpass"), 350); }
+    if (nombre === "silla") tono(150, 0.6, 0.07, "sawtooth", 85);   // la silla gira y chirria
+    if (nombre === "golpe") { ruido(0.3, 0.7, 260, "lowpass"); tono(65, 0.6, 0.45, "sine", 38); tono(98, 2.2, 0.06, "sawtooth", 92); tono(147, 2.2, 0.05, "triangle", 140); }   // golpe + acorde grave de jefe
+  } catch (e) {}
+}
+

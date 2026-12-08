@@ -1,0 +1,72 @@
+// ---------- ESTADO ----------
+let escena = "dispositivo"; // "dispositivo" (¿donde juegas?), "menu", "intro", "mesa", "muerte", "salida", "fin", "creditos"
+let introMenuHecha = false; // ¿ya se ha visto la presentacion del menu (la silla que se gira)?
+let cartelMesa = null;      // cartel que cae en la mesa (nombre del juego, ultima vida): { t, arriba, nombre, abajo }
+let consejo = null;         // consejo de la primera vez: { texto, t }
+let tiempoEscena = 0;       // segundos desde que empezo la escena
+let tiempoTotal = 0;
+let derrotasVaquero = 0;    // cuantas partidas le has ganado
+let revancha = false;       // ¿aceptaste la revancha despues de la 3a victoria?
+let decidiendoPuerta = false; // ¿estas eligiendo entre la puerta y la revancha?
+let dialogo = null;         // { frases, i, letras, alTerminar }
+let bocadillo = null;       // { texto, vida } comentario corto del vaquero
+let aviso = null;           // { texto, vida } mensaje en la mesa
+let partida = null;         // la partida en curso
+let eligiendo = false;      // ¿el vaquero te esta preguntando a que jugar?
+let juegoElegido = null;    // juego elegido, esperando a que elijas dificultad
+let dificultad = "normal";
+let verReglas = false;
+// Cuantos secretos te ha contado el vaquero. Se guarda en el navegador para no repetirlos.
+let secretosVistos = 0;
+try { secretosVistos = Number(localStorage.getItem("vaquero_secretos")) || 0; } catch (e) {}
+// Estadisticas: partidas ganadas/perdidas y que finales has visto. Tambien se guardan.
+let stats = { ganadas: 0, perdidas: 0, finales: {}, logros: {}, mentirasPilladas: 0, clics: {}, opciones: {} };
+try { Object.assign(stats, JSON.parse(localStorage.getItem("vaquero_stats") || "{}")); } catch (e) {}
+// Opciones con sus valores por defecto (si no habia nada guardado)
+stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null }, stats.opciones || {});
+stats.logros = stats.logros || {}; stats.clics = stats.clics || {}; stats.finales = stats.finales || {};
+function guardarStats() { try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
+
+// Logros. Algunos desbloquean un dorso nuevo para las cartas.
+const LOGROS = [
+  { id: "victoria",  nombre: "Primera victoria",     desc: "Gánale una partida al vaquero.",                 dorso: "azul" },
+  { id: "intocable", nombre: "Intocable",            desc: "Gana una partida sin perder ninguna vida.",      dorso: "negro" },
+  { id: "pesadilla", nombre: "Pesadilla superada",   desc: "Gana una partida en Pesadilla.",                 dorso: "dorado" },
+  { id: "trampa",    nombre: "Ojo de halcón",        desc: "Pilla al vaquero haciendo trampas." },
+  { id: "mentiras",  nombre: "Detector de mentiras", desc: "Pilla 3 mentiras del vaquero en El Mentiroso." },
+  { id: "todo",      nombre: "Todo o nada",          desc: "Gana una mano en la que te jugabas una vida." },
+  { id: "secretos",  nombre: "Confesor",             desc: "Descubre los 11 secretos del vaquero." },
+  { id: "finales",   nombre: "Forastero sin nombre", desc: "Descubre los 3 finales." },
+  { id: "curioso",   nombre: "Curioso",              desc: "Toca el cartel, la lámpara y la puerta." },
+  { id: "historia",  nombre: "La mesa es tuya",      desc: "Completa las cinco noches del modo historia." },
+];
+// Colores del dorso de las cartas: [fondo, adornos]
+const DORSOS = {
+  rojo:   { nombre: "Rojo",   fondo: "#6e1f1f", adorno: "#c9a24a", logro: null },
+  azul:   { nombre: "Azul",   fondo: "#1f3a6e", adorno: "#c9d4ea", logro: "victoria" },
+  negro:  { nombre: "Negro",  fondo: "#151515", adorno: "#b33030", logro: "intocable" },
+  dorado: { nombre: "Dorado", fondo: "#8a6a1e", adorno: "#fff0b8", logro: "pesadilla" },
+};
+// Cola de cartelitos de "LOGRO" (si ganas dos a la vez, salen uno detras de otro)
+let avisosLogro = [];
+function conseguirLogro(id) {
+  if (stats.logros[id]) return;   // ya lo tenias
+  stats.logros[id] = true;
+  guardarStats();
+  const l = LOGROS.find((x) => x.id === id);
+  avisosLogro.push({ nombre: l.nombre, desc: l.desc, extra: l.dorso ? `Nuevo dorso de cartas: ${DORSOS[l.dorso].nombre} (cámbialo en Opciones)` : "", t: null });
+}
+function guardarSecretos() { try { localStorage.setItem("vaquero_secretos", String(secretosVistos)); } catch (e) {} }
+let panel = null;           // ventana abierta en el menu: "leyenda", "diario", "logros", "opciones" o null
+let esperas = [];           // cosas que pasaran dentro de un rato: { t, fn }
+let finTipo = "";           // "muerte", "perder" o "escape"
+let armaFinal = "escopeta";
+let sonidosMuerte = {};     // para que cada sonido de la escena final suene una sola vez
+let relojLocura = 8;
+let raton = { x: 0, y: 0 };
+let zonas = [];             // zonas donde se puede hacer clic (se rellenan al dibujar)
+let fichasVolando = [];     // fichas que viajan de un monton a otro: { t, de }
+let golpe = null;           // cuando alguien pierde una vida: { t, quien } (temblor de pantalla)
+let verSalir = false;       // ¿esta abierta la pregunta "¿Volver al menu?"
+let ayuda = null;           // texto de ayuda de la carta que tiene el raton encima
+
