@@ -225,6 +225,7 @@ function finPartida(ganador) {
   // Dos jugadores y "a tu medida" no cuentan para estadisticas ni logros
   if (modo && (modo.tipo === "dos" || modo.tipo === "medida")) { finModo(ganador); return; }
   if (partida) apuntarPartida(partida.juego, ganador === "j");   // estadisticas por juego y rachas
+  premioBolsa(ganador === "j");   // fichas para tu bolsa (el Baul)
   if (ganador === "j") {
     if (!modo) derrotasVaquero++;   // en los modos extra no se enfada ni se abre la puerta
     stats.ganadas++; guardarStats();

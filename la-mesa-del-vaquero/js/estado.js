@@ -49,6 +49,8 @@ const LOGROS = [
   { id: "trastienda", nombre: "La puerta de atrás",  desc: "Descubre el saloon de arriba." },
   { id: "superviviente", nombre: "Superviviente",   desc: "Aguanta 5 rondas en Supervivencia." },
   { id: "reto",      nombre: "Reto cumplido",        desc: "Supera un reto del día." },
+  { id: "presumido", nombre: "Presumido",            desc: "Cómprale algo a Jeremías en el Baúl." },
+  { id: "rico",      nombre: "Bolsillos llenos",     desc: "Junta 100 fichas en tu bolsa." },
 ];
 // Colores del dorso de las cartas: [fondo, adornos]
 const DORSOS = {

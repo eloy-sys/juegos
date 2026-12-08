@@ -17,9 +17,11 @@ function dibujarHabitacion() {
   // Fondo oscuro con luz alrededor de la lampara
   ctx.fillStyle = "#050403"; ctx.fillRect(0, 0, W, H);
   const g = ctx.createRadialGradient(lx, ly + 150 * s, 10, lx, ly + 150 * s, Math.max(W, H) * 0.6);
-  g.addColorStop(0, `rgba(120, 85, 45, ${0.55 * luz})`);
+  const [lr, lg, lb] = luzSala();   // la sala comprada en el Baul cambia el color de la luz
+  g.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, ${0.55 * luz})`);
   g.addColorStop(1, "rgba(0,0,0,0)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  dibujarSalaExtra(luz);
 
   // Tablones de la pared
   ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 2;
@@ -115,7 +117,7 @@ function dibujarMesa(luz) {
   // Borde de madera y tapete verde (en perspectiva: mas ancha cerca de ti)
   ctx.fillStyle = "#3b2414";
   ctx.beginPath(); ctx.moveTo(W * 0.16, yT - 8 * s); ctx.lineTo(W * 0.84, yT - 8 * s); ctx.lineTo(W * 1.08, H); ctx.lineTo(-W * 0.08, H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = luz < 1 ? "#10291a" : "#174026";
+  ctx.fillStyle = colorTapete(luz);
   ctx.beginPath(); ctx.moveTo(W * 0.19, yT); ctx.lineTo(W * 0.81, yT); ctx.lineTo(W * 1.03, H); ctx.lineTo(-W * 0.03, H); ctx.closePath(); ctx.fill();
 
   const cx = W / 2;

@@ -116,7 +116,7 @@ function dibujarMenu() {
     boton("HISTORIA", W / 2 + 10 * s, yb, 220 * s, 56 * s, () => { panel = "historia"; });
   }
   // Fila de botones pequenos: leyenda, diario, logros, opciones y creditos (en movil, en dos filas)
-  const fila = [...(trastiendaVista() ? [["EXTRAS", () => { panel = "extras"; }]] : []), ["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }],
+  const fila = [...(trastiendaVista() ? [["EXTRAS", () => { panel = "extras"; }]] : []), ["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }], ["Baúl", () => { panel = "baul"; }],
                 ["Récords", () => { panel = "records"; }], ["Opciones", () => { panel = "opciones"; }], ["Créditos", () => cambiarEscena("creditos")]];
   const altoFila = (vertical ? 42 : 36) * s;
   const nFilas = filaBotones(fila.map(([t, f]) => ({ t, w: 118 * s, accion: f })), yb + 68 * s, altoFila, 10 * s);
@@ -127,6 +127,7 @@ function dibujarMenu() {
   if (nFinales > 0) lineas.push(`Finales descubiertos: ${nFinales} / 3` + (stats.finalSecreto ? " + secreto" : "") + (nFinales >= 3 ? " · ¡El Mentiroso desbloqueado!" : ""));
   const nLogros = Object.keys(stats.logros).length;
   if (nLogros > 0) lineas.push(`Logros: ${nLogros} / ${LOGROS.length}`);
+  if (stats.bolsa) lineas.push(`Tu bolsa: ${stats.bolsa} fichas (gástalas en el Baúl)`);
   const yl = yb + 68 * s + nFilas * (altoFila + 10 * s) + 14 * s;
   lineas.forEach((l, i) => texto(l, W / 2, yl + i * 20 * s, 14 * s, "#c9ad78", "center", false));
   const ayudaTeclas = movil() ? "Todo se juega tocando la pantalla"
@@ -136,6 +137,7 @@ function dibujarMenu() {
   if (!panel) dibujarPuertaSecreta();   // al completar la historia, la puerta brilla
   if (panel === "extras") dibujarExtras();
   if (panel === "medida") dibujarMedida();
+  if (panel === "baul") dibujarBaul();
   if (panel === "dificultad") dibujarDificultad();
   if (panel === "historia") dibujarPanelHistoria();
   if (panel === "leyenda") dibujarLeyenda();
@@ -468,6 +470,7 @@ function dibujar() {
     ctx.fillStyle = `rgba(0,0,0,${1 - tiempoEscena / 0.6})`; ctx.fillRect(0, 0, W, H);
   }
   if (escena !== "muerte" && !(escena === "menu" && !introMenuHecha)) dibujarIconos();
+  dibujarAvisoBolsa();
   if (avisosLogro.length) dibujarAvisoLogro();
   // Manita al pasar por encima de algo clicable
   const sobreAlgo = zonas.some((z) => z.w < W && raton.x > z.x && raton.x < z.x + z.w && raton.y > z.y && raton.y < z.y + z.h);

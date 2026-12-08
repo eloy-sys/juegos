@@ -75,7 +75,7 @@ function dibujarSillaDeEspaldas(cx) {
   const yT = mesaY();
   const by = yT - 187 * s;   // donde estaria el ala del sombrero
   // Copa del sombrero asomando por encima del respaldo
-  ctx.fillStyle = "#4a2f1a";
+  ctx.fillStyle = ropaActual().copa;
   ctx.beginPath();
   ctx.moveTo(cx - 27 * s, by); ctx.lineTo(cx - 25 * s, by - 38 * s);
   ctx.quadraticCurveTo(cx - 12 * s, by - 46 * s, cx, by - 36 * s);
@@ -95,6 +95,7 @@ function dibujarSillaDeEspaldas(cx) {
 }
 
 function dibujarVaqueroDeFrente(pres) {
+  const ropa = ropaActual();   // colores de su ropa (el Baul) o del rival de esta noche
   const h = humor();
   const loco = h === "loco", enfadado = h === "enfadado", suplica = h === "suplica";
   const tiembla = loco ? (Math.random() - 0.5) * 4 * s : suplica ? (Math.random() - 0.5) * 1.5 * s : 0;
@@ -120,7 +121,7 @@ function dibujarVaqueroDeFrente(pres) {
   const codoD = { x: mezcla(hombro.x, manoD.x, 0.5) + 25 * s, y: mezcla(hombro.y, manoD.y, 0.5) + 10 * s };
 
   // Abrigo largo: un trapecio oscuro con solapas, encima del cuerpo de palo
-  ctx.fillStyle = "#2b1f17";
+  ctx.fillStyle = ropa.abrigo;
   ctx.beginPath();
   ctx.moveTo(cx - 26 * s, hombro.y - 6 * s); ctx.lineTo(cx + 26 * s, hombro.y - 6 * s);
   ctx.lineTo(cx + 44 * s, yT + 12 * s); ctx.lineTo(cx - 44 * s, yT + 12 * s); ctx.closePath(); ctx.fill();
@@ -132,7 +133,7 @@ function dibujarVaqueroDeFrente(pres) {
 
   // Brazos (mangas del abrigo): el izquierdo siempre en la mesa; el derecho coge el arma en la escena final
   ctx.lineCap = "round"; ctx.lineJoin = "round";
-  ctx.strokeStyle = "#2b1f17"; ctx.lineWidth = 11 * s;
+  ctx.strokeStyle = ropa.abrigo; ctx.lineWidth = 11 * s;
   ctx.beginPath();
   ctx.moveTo(hombro.x - 18 * s, hombro.y); ctx.lineTo(codoI.x, codoI.y); ctx.lineTo(manoI.x, manoI.y - 4 * s);
   ctx.moveTo(hombro.x + 18 * s, hombro.y); ctx.lineTo(codoD.x, codoD.y); ctx.lineTo(manoD.x, manoD.y + (escena === "muerte" ? 0 : -4 * s));
@@ -146,7 +147,7 @@ function dibujarVaqueroDeFrente(pres) {
 
   // Panuelo rojo al cuello
   const hy = yT - 165 * s + encorvado;
-  ctx.fillStyle = "#7d1d1d";
+  ctx.fillStyle = ropa.panuelo;
   ctx.beginPath(); ctx.moveTo(cx - 20 * s, hy + 24 * s); ctx.lineTo(cx + 20 * s, hy + 24 * s); ctx.lineTo(cx + 4 * s, hy + 50 * s); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.ellipse(cx, hy + 26 * s, 21 * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -222,7 +223,7 @@ function dibujarVaqueroDeFrente(pres) {
 
   // Sombrero vaquero: copa con la parte de arriba hundida y ala que sube por los lados
   const by = hy - 22 * s - m.sombrero;   // altura del ala (sube un poco cuando se lo coloca)
-  ctx.fillStyle = "#4a2f1a";
+  ctx.fillStyle = ropa.copa;
   ctx.beginPath();          // copa
   ctx.moveTo(cx - 27 * s, by);
   ctx.lineTo(cx - 25 * s, by - 38 * s);
@@ -233,7 +234,7 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.beginPath(); ctx.moveTo(cx - 27 * s, by - 3 * s); ctx.lineTo(cx + 27 * s, by - 3 * s); ctx.lineTo(cx + 26 * s, by - 11 * s); ctx.lineTo(cx - 26 * s, by - 11 * s); ctx.closePath(); ctx.fill();
   ctx.fillStyle = "#c9a24a";                                           // balas en la cinta
   for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.roundRect(cx + i * 9 * s - 1.5 * s, by - 10 * s, 3 * s, 6 * s, 1.5 * s); ctx.fill(); }
-  ctx.fillStyle = "#553620";                                           // ala, curvada hacia arriba en las puntas
+  ctx.fillStyle = ropa.ala;                                            // ala, curvada hacia arriba en las puntas
   ctx.beginPath();
   ctx.moveTo(cx - 60 * s, by - 12 * s);
   ctx.quadraticCurveTo(cx - 45 * s, by + 4 * s, cx, by + 4 * s);
@@ -242,6 +243,8 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.quadraticCurveTo(cx - 40 * s, by - 4 * s, cx - 60 * s, by - 12 * s);
   ctx.fill();
   ctx.lineCap = "butt"; ctx.lineJoin = "miter";
+  // Adorno comprado en el Baul: pluma o flor en la cinta, estrella en el pecho
+  if (ropa.adorno && ropa.adorno !== "nada") dibujarAdorno(ropa.adorno, cx + (ropa.adorno === "flor" ? -16 * s : 18 * s), by, ropa.adorno === "estrella" ? { x: cx - 20 * s, y: hombro.y + 34 * s } : null);
 
   // El arma en la escena final
   if (escena === "muerte" && tiempoEscena >= M.sube) dibujarArmaEscena(manoD.x, manoD.y);
