@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Esquiva el Bacon</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1d1b2f; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="juego"></canvas>
+<script>
+// =====================================================================
+//  ESQUIVA EL BACON — Eloy Studios — v1.5
+//  Cada fotograma el juego hace 2 cosas: actualizar() y dibujar().
+// =====================================================================
+
+// ---------- CONFIGURACION (toca estos numeros para ajustar el juego) ----------
+const TOTAL_NIVELES = 25;
+const DURACION_NIVEL = 30; // segundos que hay que aguantar en cada nivel
+const REBOTES_PARED = 0;   // veces que rebota cada bacon en las paredes (0 = no rebota)
+const JUGADOR = { radio: 18, velocidad: 320 }; // velocidad en pixeles por segundo
+
+// Objetos del suelo (crucifijo, pistola, recarga): reglas comunes
+const OBJETOS = {
+  apareceEntre: [4, 18], // segundo del nivel en que aparece (al azar entre estos dos)
+  duraEnSuelo: 8,        // segundos que se queda en el suelo antes de desaparecer
+  distanciaRecoger: 55,  // lo cerca que tienes que estar para cogerlo con E
+};
+
+// Crucifijo: te salva de UN bacon
+const CRUCIFIJO = {
+  cadaNiveles: 3,           // aparece en los niveles 3, 6, 9, 12...
+  invencibleTrasGolpe: 1.5, // segundos de invencibilidad despues de perderlo
+};
+
+// Pistola: apuntas con el raton y disparas con clic izquierdo. Dura toda la partida.
+const PISTOLA = {
+  cadaNiveles: 4,        // aparece en los niveles 4, 8, 12... (si aun no la tienes)
+  balasAlCoger: [3, 5],  // balas que trae al cogerla (al azar entre estos dos)
+  maxBalas: 10,          // maximo de balas que puedes llevar
+  balasPorRecarga: 3,    // balas que da cada recarga
+  probRecarga: 0.5,      // probabilidad de que salga una recarga en un nivel (si tienes pistola)
+  velocidadBala: 900,
+};
+
+// Espada: golpe corto con clic izquierdo, sin limite de usos. Dura toda la partida.
+const ESPADA = {
+  cadaNiveles: 5,        // aparece en los niveles 5, 10, 15... (si aun no la tienes)
+  alcance: 45,           // pixeles que llega mas alla de tu cuerpo (corto)
+  arco: 120,             // grados que barre el golpe delante de ti
+  duracionGolpe: 0.18,   // segundos que dura el tajo
+  espera: 0.45,          // segundos entre un golpe y el siguiente
+};
+
+// Devuelve como es cada nivel. "t" va de 0 (nivel 1) a 1 (nivel 25).
+function datosNivel(n) {
+  const t = (n - 1) / (TOTAL_NIVELES - 1);
+  let categoria;
+  if (n <= 8)       categoria = "Fácil";
+  else if (n <= 15) categoria = "Intermedio";
+  else if (n <= 20) categoria = "Difícil";
+  else              categoria = "Pesadilla";
+  return {
+    categoria,
+    duracion: DURACION_NIVEL,
+    cadaCuanto: 1.3 - t * 0.9,      // segundos entre bacons (1.3 -> 0.4)
+    velocidad: 140 + t * 220,       // velocidad del bacon (140 -> 360)
+    punteria: t * 0.7,              // 0 = va a cualquier sitio, 1 = va directo a ti
+  };
+}
+
+const COLOR_CATEGORIA = {
+  "Fácil": "#5cd65c", "Intermedio": "#f5c542", "Difícil": "#f57c42", "Pesadilla": "#e0245e",
+};
+
+// ---------- PREPARAR EL LIENZO ----------
+const canvas = document.getElementById("juego");
+const ctx = canvas.getContext("2d");
+function ajustarTamano() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", ajustarTamano);
+ajustarTamano();
+
+// ---------- ESTADO DEL JUEGO ----------
+// estado puede ser: "menu", "jugando", "perdido", "ganado"
+let estado = "menu";
+let nivel = 1;
+// Guardar y leer el progreso. Va dentro de "try" porque algunos navegadores
+// no dejan guardar nada; asi, si falla, el juego sigue funcionando igual.
+function leerProgreso() {
+  try { return Number(localStorage.getItem("bacon_nivelMax")) || 1; } catch (e) { return 1; }
+}
+function guardarProgreso(n) {
+  try { localStorage.setItem("bacon_nivelMax", n); } catch (e) {}
+}
+let nivelMax = leerProgreso(); // ultimo nivel desbloqueado
+let datos, tiempo, proximoBacon, pausado = false;
+let bacons = [];
+let disparos = [];             // balas volando
+const jugador = { x: 0, y: 0, mirarX: 1, mirarY: 0, color: "#4fc3f7" };
+
+let objetosSuelo = [];         // objetos que hay ahora en el suelo: { tipo, x, y, vida }
+let apariciones = [];          // objetos que van a aparecer en este nivel: { tipo, cuando }
+
+// Lo que llevas encima (se mantiene entre niveles; se pierde al volver al menu)
+let tieneCrucifijo = false;
+let tienePistola = false;
+let balas = 0;
+let tieneEspada = false;
+let armaActiva = null;         // el arma de la mano: "pistola", "espada" o null. La otra va a la espalda.
+let golpeEspada = 0;           // segundos que le quedan al tajo que estas dando
+let anguloGolpe = 0;           // hacia donde iba el tajo
+let esperaEspada = 0;          // segundos hasta poder dar otro tajo
+let invencible = 0;            // segundos que te quedan sin poder morir
+let raton = null;              // posicion del raton { x, y } (null hasta que lo muevas)
+
+function irAlMenu() {
+  estado = "menu";
+  tieneCrucifijo = false;
+  tienePistola = false;
+  balas = 0;
+  tieneEspada = false;
+  armaActiva = null;
+}
+
+function azarEntre(a, b) { return a + Math.random() * (b - a); }
+function enteroEntre(a, b) { return Math.floor(azarEntre(a, b + 1)); }
+
+// ---------- TECLADO Y RATON ----------
+const teclas = {};
+window.addEventListener("keydown", (e) => {
+  teclas[e.key.toLowerCase()] = true;
+  if (!e.repeat) manejarTecla(e.key);
+  if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
+});
+window.addEventListener("keyup", (e) => { teclas[e.key.toLowerCase()] = false; });
+window.addEventListener("blur", () => {
+  if (estado === "jugando") pausado = true;   // si cambias de ventana, se pausa
+  for (const k in teclas) teclas[k] = false;
+});
+
+function manejarTecla(tecla) {
+  const aceptar = tecla === "Enter" || tecla === " ";
+  if (estado === "menu" && aceptar) empezarNivel(nivelMax);
+  else if (estado === "jugando") {
+    // Pausa: P o Espacio (por si la P no funciona en tu teclado)
+    if (tecla === "p" || tecla === "P" || tecla === " ") pausado = !pausado;
+    if (tecla === "Escape") { if (pausado) irAlMenu(); else pausado = true; }
+    if (pausado) return;
+    if (tecla === "e" || tecla === "E") recogerObjeto();
+  }
+  else if (estado === "perdido") {
+    if (aceptar) empezarNivel(nivel);
+    if (tecla === "Escape") irAlMenu();
+  }
+  else if (estado === "ganado") {
+    if (aceptar) { if (nivel < TOTAL_NIVELES) empezarNivel(nivel + 1); else irAlMenu(); }
+    if (tecla === "Escape") irAlMenu();
+  }
+}
+
+canvas.addEventListener("click", (e) => {
+  if (estado === "menu") {
+    for (const b of botonesNiveles()) {
+      const dentro = e.clientX > b.x && e.clientX < b.x + b.tam && e.clientY > b.y && e.clientY < b.y + b.tam;
+      if (dentro && b.n <= nivelMax) empezarNivel(b.n);
+    }
+  } else if (estado === "perdido" || estado === "ganado") {
+    manejarTecla("Enter");
+  }
+});
+
+// Raton: apuntar, atacar con clic izquierdo y cambiar de arma con la rueda
+canvas.addEventListener("mousemove", (e) => { raton = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener("mousedown", (e) => {
+  if (e.button === 0 && estado === "jugando" && !pausado) atacar();
+});
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (estado === "jugando" && !pausado) cambiarArma();
+}, { passive: false });
+
+function atacar() {
+  if (armaActiva === "pistola") disparar();
+  if (armaActiva === "espada") espadazo();
+}
+
+// Solo se puede cambiar si tienes las dos armas
+function cambiarArma() {
+  if (tienePistola && tieneEspada) armaActiva = armaActiva === "pistola" ? "espada" : "pistola";
+}
+
+// ---------- LOGICA ----------
+function empezarNivel(n) {
+  nivel = n;
+  datos = datosNivel(n);
+  tiempo = 0;
+  proximoBacon = 1;   // 1 segundo de respiro al empezar
+  bacons = [];
+  disparos = [];
+  jugador.x = canvas.width / 2;
+  jugador.y = canvas.height / 2;
+  pausado = false;
+  invencible = 0;
+  golpeEspada = 0;
+  esperaEspada = 0;
+  objetosSuelo = [];
+
+  // Decidir que objetos van a aparecer en este nivel
+  apariciones = [];
+  const [desde, hasta] = OBJETOS.apareceEntre;
+  if (n % CRUCIFIJO.cadaNiveles === 0 && !tieneCrucifijo)
+    apariciones.push({ tipo: "crucifijo", cuando: azarEntre(desde, hasta) });
+  if (n % PISTOLA.cadaNiveles === 0 && !tienePistola)
+    apariciones.push({ tipo: "pistola", cuando: azarEntre(desde, hasta) });
+  if (n % ESPADA.cadaNiveles === 0 && !tieneEspada)
+    apariciones.push({ tipo: "espada", cuando: azarEntre(desde, hasta) });
+  if (tienePistola && balas < PISTOLA.maxBalas && Math.random() < PISTOLA.probRecarga)
+    apariciones.push({ tipo: "recarga", cuando: azarEntre(desde, hasta) });
+
+  estado = "jugando";
+}
+
+// El objeto del suelo mas cercano que puedes coger (o null)
+function objetoCercano() {
+  let mejor = null, mejorDist = OBJETOS.distanciaRecoger;
+  for (const o of objetosSuelo) {
+    const d = Math.hypot(o.x - jugador.x, o.y - jugador.y);
+    if (d < mejorDist) { mejor = o; mejorDist = d; }
+  }
+  return mejor;
+}
+
+function recogerObjeto() {
+  const o = objetoCercano();
+  if (!o) return;
+  if (o.tipo === "crucifijo") {
+    if (tieneCrucifijo) return;
+    tieneCrucifijo = true;
+  } else if (o.tipo === "pistola") {
+    tienePistola = true;
+    armaActiva = "pistola";    // el arma nueva va a la mano; la otra, a la espalda
+    balas = Math.min(PISTOLA.maxBalas, balas + enteroEntre(...PISTOLA.balasAlCoger));
+  } else if (o.tipo === "espada") {
+    tieneEspada = true;
+    armaActiva = "espada";
+  } else if (o.tipo === "recarga") {
+    if (balas >= PISTOLA.maxBalas) return;
+    balas = Math.min(PISTOLA.maxBalas, balas + PISTOLA.balasPorRecarga);
+  }
+  objetosSuelo = objetosSuelo.filter(x => x !== o);
+}
+
+// Posicion de cada mano. "lado" = 1 mano derecha (pistola), -1 mano izquierda (crucifijo).
+function posicionMano(lado) {
+  const r = JUGADOR.radio, fx = jugador.mirarX, fy = jugador.mirarY;
+  // "derecha" respecto a donde miras es (-fy, fx)
+  return {
+    x: jugador.x + fx * r * 0.55 + (-fy) * lado * r * 1.05,
+    y: jugador.y + fy * r * 0.55 + fx * lado * r * 1.05,
+  };
+}
+
+function disparar() {
+  if (!tienePistola || balas <= 0) return;
+  balas--;
+  const mano = posicionMano(1);
+  disparos.push({
+    x: mano.x + jugador.mirarX * 22,
+    y: mano.y + jugador.mirarY * 22,
+    vx: jugador.mirarX * PISTOLA.velocidadBala,
+    vy: jugador.mirarY * PISTOLA.velocidadBala,
+  });
+}
+
+function espadazo() {
+  if (!tieneEspada || esperaEspada > 0) return;
+  golpeEspada = ESPADA.duracionGolpe;
+  esperaEspada = ESPADA.espera;
+  anguloGolpe = Math.atan2(jugador.mirarY, jugador.mirarX);
+}
+
+// ¿El tajo de la espada alcanza a este bacon?
+function espadaToca(b) {
+  const [px, py] = puntoMasCercano(jugador.x, jugador.y, ...extremos(b));
+  const d = Math.hypot(px - jugador.x, py - jugador.y);
+  if (d > JUGADOR.radio + ESPADA.alcance + b.grosor * 0.4) return false;   // demasiado lejos
+  let dif = Math.atan2(py - jugador.y, px - jugador.x) - anguloGolpe;
+  while (dif > Math.PI) dif -= 2 * Math.PI;
+  while (dif < -Math.PI) dif += 2 * Math.PI;
+  return Math.abs(dif) <= (ESPADA.arco / 2) * Math.PI / 180 || d < JUGADOR.radio;
+}
+
+function crearBacon() {
+  const W = canvas.width, H = canvas.height, margen = 60;
+  let x, y;
+  // Elegimos un lado de la pantalla al azar: 0 arriba, 1 derecha, 2 abajo, 3 izquierda
+  const lado = Math.floor(Math.random() * 4);
+  if (lado === 0)      { x = Math.random() * W; y = -margen; }
+  else if (lado === 1) { x = W + margen;        y = Math.random() * H; }
+  else if (lado === 2) { x = Math.random() * W; y = H + margen; }
+  else                 { x = -margen;           y = Math.random() * H; }
+
+  // Direccion: mezcla entre "un punto al azar de la pantalla" y "donde esta el jugador"
+  let angulo = Math.atan2(Math.random() * H - y, Math.random() * W - x);
+  const anguloJugador = Math.atan2(jugador.y - y, jugador.x - x);
+  let diferencia = anguloJugador - angulo;
+  while (diferencia > Math.PI) diferencia -= 2 * Math.PI;
+  while (diferencia < -Math.PI) diferencia += 2 * Math.PI;
+  angulo += diferencia * datos.punteria;
+
+  bacons.push({
+    x, y,
+    vx: Math.cos(angulo) * datos.velocidad,
+    vy: Math.sin(angulo) * datos.velocidad,
+    rot: Math.random() * Math.PI * 2,
+    giro: (Math.random() - 0.5) * 6,   // lo rapido que da vueltas
+    largo: 56, grosor: 16,
+    entro: false,   // ¿ya ha entrado en la pantalla? (hasta entonces no rebota en paredes)
+    rebotes: 0,     // cuantas veces ha rebotado en las paredes
+  });
+}
+
+// Los dos extremos del bacon (es una "barra" que gira)
+function extremos(b) {
+  const cx = Math.cos(b.rot) * b.largo / 2, cy = Math.sin(b.rot) * b.largo / 2;
+  return [b.x - cx, b.y - cy, b.x + cx, b.y + cy];
+}
+
+// Rebote en las paredes: si toca un borde, se invierte su velocidad en ese eje.
+function reboteParedes(b) {
+  const W = canvas.width, H = canvas.height, r = b.largo / 2;
+  if (!b.entro) {
+    if (b.x > r && b.x < W - r && b.y > r && b.y < H - r) b.entro = true;
+    return;
+  }
+  if (b.rebotes >= REBOTES_PARED) return; // ya no rebota mas: se va de la pantalla
+  if ((b.x < r && b.vx < 0) || (b.x > W - r && b.vx > 0)) { b.vx = -b.vx; b.rebotes++; }
+  if ((b.y < r && b.vy < 0) || (b.y > H - r && b.vy > 0)) { b.vy = -b.vy; b.rebotes++; }
+}
+
+// Los dos puntos mas cercanos entre dos segmentos (sirve para ver si dos bacons se tocan)
+function puntosMasCercanos(a, b) {
+  const [p1x, p1y, q1x, q1y] = a, [p2x, p2y, q2x, q2y] = b;
+  const d1x = q1x - p1x, d1y = q1y - p1y, d2x = q2x - p2x, d2y = q2y - p2y;
+  const rx = p1x - p2x, ry = p1y - p2y;
+  const A = d1x * d1x + d1y * d1y, E = d2x * d2x + d2y * d2y;
+  const B = d1x * d2x + d1y * d2y, C = d1x * rx + d1y * ry, F = d2x * rx + d2y * ry;
+  const limitar = (v) => Math.max(0, Math.min(1, v));
+  const den = A * E - B * B;
+  let s = den !== 0 ? limitar((B * F - C * E) / den) : 0;
+  let t = (B * s + F) / E;
+  if (t < 0) { t = 0; s = limitar(-C / A); }
+  else if (t > 1) { t = 1; s = limitar((B - C) / A); }
+  return [p1x + d1x * s, p1y + d1y * s, p2x + d2x * t, p2y + d2y * t];
+}
+
+// Rebote entre dos bacons: se intercambian la velocidad en la direccion del choque
+// (como dos bolas de billar iguales) y se separan para no quedarse pegados.
+function reboteEntreBacons(b1, b2) {
+  const [x1, y1, x2, y2] = puntosMasCercanos(extremos(b1), extremos(b2));
+  let nx = x1 - x2, ny = y1 - y2;
+  const dist = Math.hypot(nx, ny);
+  const minimo = (b1.grosor + b2.grosor) * 0.4;
+  if (dist >= minimo) return;              // no se tocan
+  if (dist === 0) { nx = 1; ny = 0; } else { nx /= dist; ny /= dist; }
+  // Separarlos
+  const empuje = (minimo - dist) / 2;
+  b1.x += nx * empuje; b1.y += ny * empuje;
+  b2.x -= nx * empuje; b2.y -= ny * empuje;
+  // Intercambiar la velocidad en la direccion del choque (solo si se estan acercando)
+  const acercandose = (b1.vx - b2.vx) * nx + (b1.vy - b2.vy) * ny;
+  if (acercandose >= 0) return;
+  b1.vx -= acercandose * nx; b1.vy -= acercandose * ny;
+  b2.vx += acercandose * nx; b2.vy += acercandose * ny;
+  b1.giro = -b1.giro; b2.giro = -b2.giro;  // que giren al reves, queda mas chulo
+}
+
+// Punto del segmento (ax,ay)-(bx,by) mas cercano al punto (px,py)
+function puntoMasCercano(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay;
+  let t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy);
+  t = Math.max(0, Math.min(1, t));
+  return [ax + t * dx, ay + t * dy];
+}
+
+// Distancia de un punto (px,py) al segmento que va de (ax,ay) a (bx,by)
+function distanciaASegmento(px, py, ax, ay, bx, by) {
+  const [cx, cy] = puntoMasCercano(px, py, ax, ay, bx, by);
+  return Math.hypot(px - cx, py - cy);
+}
+
+function tocaAlJugador(b) {
+  const d = distanciaASegmento(jugador.x, jugador.y, ...extremos(b));
+  // Un poco "generoso": la zona de choque es algo mas pequena que el dibujo
+  return d < JUGADOR.radio * 0.85 + b.grosor * 0.4;
+}
+
+function actualizar(dt) {
+  if (estado !== "jugando" || pausado) return;
+  tiempo += dt;
+
+  // Mover al jugador
+  let dx = 0, dy = 0;
+  if (teclas["arrowleft"] || teclas["a"]) dx -= 1;
+  if (teclas["arrowright"] || teclas["d"]) dx += 1;
+  if (teclas["arrowup"] || teclas["w"]) dy -= 1;
+  if (teclas["arrowdown"] || teclas["s"]) dy += 1;
+  if (dx || dy) {
+    const largo = Math.hypot(dx, dy); // para que en diagonal no vaya mas rapido
+    dx /= largo; dy /= largo;
+    if (!raton) { jugador.mirarX = dx; jugador.mirarY = dy; } // sin raton, miras hacia donde andas
+  }
+  jugador.x += dx * JUGADOR.velocidad * dt;
+  jugador.y += dy * JUGADOR.velocidad * dt;
+  const r = JUGADOR.radio;
+  jugador.x = Math.max(r, Math.min(canvas.width - r, jugador.x));
+  jugador.y = Math.max(r, Math.min(canvas.height - r, jugador.y));
+
+  // Apuntar: miras hacia el raton
+  if (raton) {
+    const ax = raton.x - jugador.x, ay = raton.y - jugador.y, d = Math.hypot(ax, ay);
+    if (d > 2) { jugador.mirarX = ax / d; jugador.mirarY = ay / d; }
+  }
+
+  // Lanzar bacon cuando toca
+  proximoBacon -= dt;
+  while (proximoBacon <= 0) {
+    crearBacon();
+    proximoBacon += datos.cadaCuanto;
+  }
+
+  // Mover el bacon y quitar el que ya salio de la pantalla
+  for (const b of bacons) {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    b.rot += b.giro * dt;
+    reboteParedes(b);
+  }
+  // Comprobar cada pareja de bacons una vez
+  for (let i = 0; i < bacons.length; i++)
+    for (let j = i + 1; j < bacons.length; j++)
+      reboteEntreBacons(bacons[i], bacons[j]);
+  const m = 150;
+  bacons = bacons.filter(b => b.x > -m && b.x < canvas.width + m && b.y > -m && b.y < canvas.height + m);
+
+  // Mover las balas: cada bala destruye el primer bacon que toca
+  for (const d of disparos) {
+    d.x += d.vx * dt;
+    d.y += d.vy * dt;
+    const tocado = bacons.find(b => distanciaASegmento(d.x, d.y, ...extremos(b)) < b.grosor * 0.6 + 3);
+    if (tocado) {
+      bacons = bacons.filter(b => b !== tocado);
+      d.usada = true;
+    }
+  }
+  disparos = disparos.filter(d => !d.usada && d.x > -20 && d.x < canvas.width + 20 && d.y > -20 && d.y < canvas.height + 20);
+
+  // Espada: mientras dura el tajo, corta todos los bacons que alcanza
+  if (esperaEspada > 0) esperaEspada -= dt;
+  if (golpeEspada > 0) {
+    golpeEspada -= dt;
+    bacons = bacons.filter(b => !espadaToca(b));
+  }
+
+  // Objetos: aparecer en el suelo y desaparecer si no los coges a tiempo
+  for (const a of apariciones) {
+    if (!a.hecha && tiempo >= a.cuando) {
+      const margen = 80;
+      objetosSuelo.push({
+        tipo: a.tipo,
+        x: azarEntre(margen, canvas.width - margen),
+        y: azarEntre(margen, canvas.height - margen),
+        vida: OBJETOS.duraEnSuelo,
+      });
+      a.hecha = true;
+    }
+  }
+  for (const o of objetosSuelo) o.vida -= dt;
+  objetosSuelo = objetosSuelo.filter(o => o.vida > 0);
+  if (invencible > 0) invencible -= dt;
+
+  // ¿Te ha dado?
+  const golpe = bacons.find(tocaAlJugador);
+  if (golpe && invencible <= 0) {
+    if (tieneCrucifijo) {
+      // El crucifijo te salva: lo pierdes, el bacon desaparece y eres invencible un momento
+      tieneCrucifijo = false;
+      invencible = CRUCIFIJO.invencibleTrasGolpe;
+      bacons = bacons.filter(b => b !== golpe);
+    } else {
+      estado = "perdido";
+      return;
+    }
+  }
+
+  // ¿Has aguantado?
+  if (tiempo >= datos.duracion) {
+    estado = "ganado";
+    if (nivel === nivelMax && nivelMax < TOTAL_NIVELES) {
+      nivelMax++;
+      guardarProgreso(nivelMax);
+    }
+  }
+}
+
+// ---------- DIBUJO ----------
+function texto(t, x, y, tamano, color, alineado = "center") {
+  ctx.font = `bold ${tamano}px system-ui, sans-serif`;
+  ctx.fillStyle = color;
+  ctx.textAlign = alineado;
+  ctx.textBaseline = "middle";
+  ctx.fillText(t, x, y);
+}
+
+function dibujarBacon(b) {
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.rotate(b.rot);
+  // Una linea ondulada: primero la parte roja (carne), luego la tira blanca (grasa)
+  ctx.beginPath();
+  for (let i = 0; i <= 12; i++) {
+    const px = -b.largo / 2 + (b.largo * i) / 12;
+    const py = Math.sin((i / 12) * Math.PI * 3) * b.grosor * 0.25;
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#a8322a"; ctx.lineWidth = b.grosor;       ctx.stroke();
+  ctx.strokeStyle = "#f6d5c3"; ctx.lineWidth = b.grosor * 0.3; ctx.stroke();
+  ctx.restore();
+}
+
+// Cruz dorada. (x, y) es por donde se agarra (la parte de abajo del palo).
+// "angulo" es hacia donde apunta la parte de arriba.
+function dibujarCruz(x, y, tam, angulo) {
+  const g = tam * 0.22;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angulo);
+  ctx.fillStyle = "#ffd54a";
+  ctx.strokeStyle = "#8a6a00";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.rect(-tam * 0.15, -g / 2, tam, g);              // palo largo (hacia delante)
+  ctx.rect(tam * 0.45, -tam * 0.35, g, tam * 0.7);    // palo corto
+  ctx.stroke();
+  ctx.fill();
+  ctx.restore();
+}
+
+// Pistola. (x, y) es la empunadura; apunta hacia "angulo".
+function dibujarPistola(x, y, tam, angulo) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angulo);
+  ctx.scale(tam / 24, tam / 24);
+  ctx.fillStyle = "#4a4a55"; ctx.fillRect(-4, -5, 26, 8);   // cuerpo y canon
+  ctx.fillStyle = "#6d6d7a"; ctx.fillRect(-4, -5, 26, 3);   // brillo de arriba
+  ctx.fillStyle = "#5a3a22"; ctx.fillRect(-4, 2, 8, 9);     // empunadura de madera
+  ctx.fillStyle = "#222";    ctx.fillRect(20, -3, 3, 4);    // boca del canon
+  ctx.restore();
+}
+
+// Espada. (x, y) es la empunadura; la hoja apunta hacia "angulo".
+function dibujarEspada(x, y, tam, angulo) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angulo);
+  ctx.scale(tam / 40, tam / 40);
+  ctx.fillStyle = "#6b4226"; ctx.fillRect(-8, -2.5, 10, 5);          // mango
+  ctx.fillStyle = "#c9a227"; ctx.fillRect(1, -7, 4, 14);             // guarda
+  ctx.fillStyle = "#dfe6ee";                                          // hoja con punta
+  ctx.beginPath(); ctx.moveTo(5, -3); ctx.lineTo(36, -3); ctx.lineTo(42, 0); ctx.lineTo(36, 3); ctx.lineTo(5, 3); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = "#8b96a3"; ctx.lineWidth = 1; ctx.stroke();
+  ctx.restore();
+}
+
+// Caja de recarga con balas
+function dibujarRecarga(x, y) {
+  ctx.fillStyle = "#6b5b2e"; ctx.fillRect(x - 15, y - 9, 30, 18);
+  ctx.strokeStyle = "#3d3418"; ctx.lineWidth = 2; ctx.strokeRect(x - 15, y - 9, 30, 18);
+  texto("+" + PISTOLA.balasPorRecarga, x, y + 1, 13, "#ffd54a");
+}
+
+const BRILLO_OBJETO = {
+  crucifijo: "rgba(255, 213, 74, 0.2)",
+  pistola: "rgba(180, 180, 255, 0.2)",
+  espada: "rgba(200, 230, 255, 0.2)",
+  recarga: "rgba(255, 170, 60, 0.2)",
+};
+
+function dibujarObjetosSuelo() {
+  const cercano = objetoCercano();
+  for (const o of objetosSuelo) {
+    // Parpadea cuando le quedan menos de 2 segundos
+    if (o.vida < 2 && Math.floor(o.vida * 8) % 2 === 0) continue;
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, 28, 0, Math.PI * 2);
+    ctx.fillStyle = BRILLO_OBJETO[o.tipo];
+    ctx.fill();
+    if (o.tipo === "crucifijo") dibujarCruz(o.x, o.y + 14, 34, -Math.PI / 2);
+    if (o.tipo === "pistola") dibujarPistola(o.x - 10, o.y - 2, 30, 0);
+    if (o.tipo === "espada") dibujarEspada(o.x - 14, o.y + 14, 40, -Math.PI / 4);
+    if (o.tipo === "recarga") dibujarRecarga(o.x, o.y);
+    if (o === cercano) texto("Pulsa E", o.x, o.y - 38, 16, "#fff");
+  }
+}
+
+function dibujarMano(p) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, JUGADOR.radio * 0.32, 0, Math.PI * 2);
+  ctx.fillStyle = jugador.color; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = "rgba(0,0,0,0.4)"; ctx.stroke();
+}
+
+function dibujarJugador() {
+  const { x, y, mirarX, mirarY, color } = jugador;
+  const r = JUGADOR.radio;
+  // Si eres invencible, parpadeas
+  if (invencible > 0 && Math.floor(invencible * 10) % 2 === 0) return;
+  const angulo = Math.atan2(mirarY, mirarX);   // hacia donde miras
+
+  // Arma de la espalda (la que no llevas en la mano), cruzada en diagonal como un guerrero.
+  // Se dibuja antes que el cuerpo para que quede "detras".
+  const armaEspalda = (tienePistola && tieneEspada) ? (armaActiva === "pistola" ? "espada" : "pistola") : null;
+  if (armaEspalda) {
+    const ex = x - mirarX * r * 0.7, ey = y - mirarY * r * 0.7;   // un poco detras de ti
+    const diagonal = angulo + Math.PI * 0.75;
+    if (armaEspalda === "espada") dibujarEspada(ex - Math.cos(diagonal) * 16, ey - Math.sin(diagonal) * 16, 40, diagonal);
+    else dibujarPistola(ex, ey, 20, diagonal);
+  }
+
+  // Cuerpo
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.stroke();
+  // Ojos que miran hacia donde te mueves
+  for (const lado of [-1, 1]) {
+    const ox = x + mirarX * r * 0.35 - mirarY * lado * r * 0.38;
+    const oy = y + mirarY * r * 0.35 + mirarX * lado * r * 0.38;
+    ctx.beginPath(); ctx.arc(ox, oy, r * 0.28, 0, Math.PI * 2); ctx.fillStyle = "#fff"; ctx.fill();
+    ctx.beginPath(); ctx.arc(ox + mirarX * 2.5, oy + mirarY * 2.5, r * 0.13, 0, Math.PI * 2); ctx.fillStyle = "#111"; ctx.fill();
+  }
+
+  // Mano izquierda: crucifijo. Mano derecha: pistola. Giran contigo.
+  if (tieneCrucifijo) {
+    const mano = posicionMano(-1);
+    dibujarCruz(mano.x, mano.y, 22, angulo);
+    dibujarMano(mano);
+  }
+  if (armaActiva === "pistola") {
+    const mano = posicionMano(1);
+    dibujarPistola(mano.x, mano.y, 22, angulo);
+    dibujarMano(mano);
+  }
+  if (armaActiva === "espada") {
+    const mano = posicionMano(1);
+    let anguloEspada = angulo;
+    if (golpeEspada > 0) {
+      // Durante el tajo, la espada barre de un lado a otro del arco
+      const avance = 1 - golpeEspada / ESPADA.duracionGolpe;   // de 0 a 1
+      const mitad = (ESPADA.arco / 2) * Math.PI / 180;
+      anguloEspada = anguloGolpe - mitad + avance * 2 * mitad;
+      // Estela del tajo
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.arc(x, y, r + ESPADA.alcance, anguloGolpe - mitad, anguloEspada);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(220, 235, 255, 0.25)";
+      ctx.fill();
+    }
+    dibujarEspada(mano.x, mano.y, 40, anguloEspada);
+    dibujarMano(mano);
+  }
+}
+
+function dibujarDisparos() {
+  ctx.fillStyle = "#fff3a0";
+  for (const d of disparos) {
+    ctx.beginPath(); ctx.arc(d.x, d.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+}
+
+function botonesNiveles() {
+  const W = canvas.width, H = canvas.height, hueco = 12;
+  const tam = Math.max(40, Math.min(80, (H - 280) / 5 - hueco, (W - 80) / 5 - hueco));
+  const total = 5 * tam + 4 * hueco;
+  const x0 = (W - total) / 2, y0 = 190;
+  const lista = [];
+  for (let n = 1; n <= TOTAL_NIVELES; n++) {
+    const col = (n - 1) % 5, fila = Math.floor((n - 1) / 5);
+    lista.push({ n, tam, x: x0 + col * (tam + hueco), y: y0 + fila * (tam + hueco) });
+  }
+  return lista;
+}
+
+function dibujarMenu() {
+  const W = canvas.width;
+  texto("ESQUIVA EL BACON", W / 2, 80, 48, "#f6d5c3");
+  texto("WASD: moverte · Ratón: apuntar · Clic: atacar · Rueda: cambiar arma · E: coger", W / 2, 130, 18, "#aaa");
+  for (const b of botonesNiveles()) {
+    const abierto = b.n <= nivelMax;
+    ctx.fillStyle = abierto ? COLOR_CATEGORIA[datosNivel(b.n).categoria] : "#3a3752";
+    ctx.beginPath(); ctx.roundRect(b.x, b.y, b.tam, b.tam, 10); ctx.fill();
+    texto(abierto ? String(b.n) : "🔒", b.x + b.tam / 2, b.y + b.tam / 2, b.tam * 0.4, abierto ? "#1d1b2f" : "#777");
+  }
+  const ultimo = botonesNiveles()[TOTAL_NIVELES - 1];
+  texto("Haz clic en un nivel, o pulsa Enter para jugar el " + nivelMax, W / 2, ultimo.y + ultimo.tam + 40, 18, "#ddd");
+}
+
+function dibujarHUD() {
+  const W = canvas.width;
+  const color = COLOR_CATEGORIA[datos.categoria];
+  // Barra de progreso arriba
+  ctx.fillStyle = "#3a3752"; ctx.fillRect(0, 0, W, 8);
+  ctx.fillStyle = color; ctx.fillRect(0, 0, W * Math.min(1, tiempo / datos.duracion), 8);
+  texto(`Nivel ${nivel} · ${datos.categoria}`, 20, 34, 22, color, "left");
+  const restante = Math.max(0, Math.ceil(datos.duracion - tiempo));
+  const mmss = Math.floor(restante / 60) + ":" + String(restante % 60).padStart(2, "0");
+  texto(mmss, W - 20, 36, 30, "#fff", "right");
+  let y = 64;
+  if (tieneCrucifijo) { texto("✝ Crucifijo: te salva de 1 bacon", 20, y, 16, "#ffd54a", "left"); y += 24; }
+  // Armas: la de la mano sale marcada con ▶
+  if (tienePistola) {
+    const enMano = armaActiva === "pistola";
+    texto(`${enMano ? "▶ " : "   "}Pistola: ${balas}/${PISTOLA.maxBalas} balas`, 20, y, 16, enMano ? (balas > 0 ? "#c8c8ff" : "#888") : "#666", "left");
+    y += 24;
+  }
+  if (tieneEspada) {
+    const enMano = armaActiva === "espada";
+    texto(`${enMano ? "▶ " : "   "}Espada`, 20, y, 16, enMano ? "#dfe6ee" : "#666", "left");
+    y += 24;
+  }
+  if (tienePistola && tieneEspada) texto("Rueda del ratón: cambiar arma", 20, y, 13, "#888", "left");
+}
+
+function pantallaEncima(titulo, colorTitulo, linea1, linea2) {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "rgba(10, 8, 25, 0.7)"; ctx.fillRect(0, 0, W, H);
+  texto(titulo, W / 2, H / 2 - 50, 52, colorTitulo);
+  texto(linea1, W / 2, H / 2 + 20, 22, "#fff");
+  texto(linea2, W / 2, H / 2 + 55, 18, "#aaa");
+}
+
+function dibujar() {
+  ctx.fillStyle = "#1d1b2f";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  canvas.style.cursor = estado === "jugando" && !pausado ? "crosshair" : "default"; // punto de mira
+
+  if (estado === "menu") { dibujarMenu(); return; }
+
+  dibujarObjetosSuelo();
+  for (const b of bacons) dibujarBacon(b);
+  dibujarDisparos();
+  dibujarJugador();
+  dibujarHUD();
+
+  if (estado === "jugando" && pausado)
+    pantallaEncima("PAUSA", "#fff", "Pulsa Espacio para seguir", "Esc para volver al menú");
+  if (estado === "perdido")
+    pantallaEncima("¡TE DIO EL BACON!", "#e0245e", "Enter o clic para reintentar", "Esc para volver al menú");
+  if (estado === "ganado") {
+    if (nivel === TOTAL_NIVELES)
+      pantallaEncima("¡JUEGO COMPLETADO!", "#5cd65c", "Has superado los 25 niveles 🥓", "Enter para volver al menú");
+    else
+      pantallaEncima("¡NIVEL SUPERADO!", "#5cd65c", `Enter o clic para el nivel ${nivel + 1}`, "Esc para volver al menú");
+  }
+}
+
+// ---------- BUCLE PRINCIPAL ----------
+let ultimoMomento = performance.now();
+function bucle(ahora) {
+  const dt = Math.min(0.05, (ahora - ultimoMomento) / 1000); // segundos desde el ultimo fotograma
+  ultimoMomento = ahora;
+  actualizar(dt);
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+</script>
+</body>
+</html>
