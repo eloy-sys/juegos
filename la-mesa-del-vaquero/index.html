@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<title>La Mesa del Vaquero</title>
+<title>El Último Trago</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
   canvas { display: block; }
@@ -12,7 +12,7 @@
 <canvas id="juego"></canvas>
 <script>
 // =====================================================================
-//  LA MESA DEL VAQUERO — Eloy Studios — v0.5
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.6
 //  Juego de cartas contra un vaquero stickman. Todo con el raton.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 // =====================================================================
@@ -22,7 +22,7 @@ const FICHAS_INICIALES = 4;
 const APUESTA_MAX = 3;
 const VELOCIDAD_TEXTO = 40;   // letras por segundo en los dialogos
 const PAUSA_VAQUERO = 1.1;    // segundos que "piensa" el vaquero antes de jugar
-const DURACION_INTRO = 4.5;   // segundos de la animacion de despertar
+const DURACION_INTRO = 8.5;   // segundos de la intro: 4 de texto + 4.5 de despertar
 const DUR_CARTA = 0.35;       // segundos que tarda una carta en volar a su sitio
 const DUR_MONEDA = 2.2;       // segundos que la moneda esta en el aire
 const LIMITE = 21;            // en El Veintiuno, quien pase de este numero pierde
@@ -101,7 +101,10 @@ const JUEGOS = {
   veintiuno: { nombre: "El Veintiuno",    desc: "Echad cartas por turnos. Quien pase de 21 pierde." },
   duelo:   { nombre: "Duelo al Sol",      desc: "Carta boca abajo, apuesta y revela. Gana la más alta." },
   maldita: { nombre: "La Baraja Maldita", desc: "Roba cartas sin sacar la calavera." },
+  mentiroso: { nombre: "El Mentiroso",    desc: "Di qué carta tienes... o miente." },
 };
+// El Mentiroso solo aparece cuando has visto los 3 finales
+const mentirosoDesbloqueado = () => Object.keys(stats.finales).length >= 3;
 
 // La historia del vaquero (se lee desde el menu)
 const LEYENDA = [
@@ -134,6 +137,20 @@ const REGLAS = {
     "MIRAR: ves la carta de arriba (no gasta el turno).",
     "EMPUJÓN: el rival roba en tu lugar.",
     "Cada uno tiene 1 Mirar y 1 Empujón por baraja.",
+    "Dicen que, cuando arriba hay una calavera, al vaquero se le nota...",
+  ],
+  mentiroso: [
+    "Tenéis 5 cartas del As (1) al 10. Por turnos, uno declara y el otro decide.",
+    "Declarar: pones una carta boca abajo y dices cuánto vale. Puedes decir la verdad... o mentir.",
+    "Si el otro dice «Te creo», cobras 1 ficha (si dijiste del 1 al 5) o 2 (si dijiste del 6 al 10).",
+    "Si dice «¡Mentira!», se da la vuelta a la carta: si mentiste, pagas 2. Si era verdad, paga 2 quien acusó.",
+    "Jeremías recuerda tus mentiras. Y cuando él miente... a veces suda.",
+  ],
+  // Cosas que valen para todos los juegos
+  extras: [
+    "TIENDA (a la izquierda): Lupa, Whisky y Vela. Cada una se usa una vez por partida, cuando te toca decidir.",
+    "TODO O NADA (Veintiuno y Duelo): una vez por partida puedes jugarte una vida en vez de fichas.",
+    "En Pesadilla, Jeremías hace trampas. Si ves brillar una carta en su manga, ¡haz clic en él!",
   ],
 };
 
@@ -168,11 +185,43 @@ let verReglas = false;
 let secretosVistos = 0;
 try { secretosVistos = Number(localStorage.getItem("vaquero_secretos")) || 0; } catch (e) {}
 // Estadisticas: partidas ganadas/perdidas y que finales has visto. Tambien se guardan.
-let stats = { ganadas: 0, perdidas: 0, finales: {} };
+let stats = { ganadas: 0, perdidas: 0, finales: {}, logros: {}, mentirasPilladas: 0, clics: {}, opciones: {} };
 try { Object.assign(stats, JSON.parse(localStorage.getItem("vaquero_stats") || "{}")); } catch (e) {}
+// Opciones con sus valores por defecto (si no habia nada guardado)
+stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo" }, stats.opciones || {});
+stats.logros = stats.logros || {}; stats.clics = stats.clics || {}; stats.finales = stats.finales || {};
 function guardarStats() { try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
+
+// Logros. Algunos desbloquean un dorso nuevo para las cartas.
+const LOGROS = [
+  { id: "victoria",  nombre: "Primera victoria",     desc: "Gánale una partida al vaquero.",                 dorso: "azul" },
+  { id: "intocable", nombre: "Intocable",            desc: "Gana una partida sin perder ninguna vida.",      dorso: "negro" },
+  { id: "pesadilla", nombre: "Pesadilla superada",   desc: "Gana una partida en Pesadilla.",                 dorso: "dorado" },
+  { id: "trampa",    nombre: "Ojo de halcón",        desc: "Pilla al vaquero haciendo trampas." },
+  { id: "mentiras",  nombre: "Detector de mentiras", desc: "Pilla 3 mentiras del vaquero en El Mentiroso." },
+  { id: "todo",      nombre: "Todo o nada",          desc: "Gana una mano en la que te jugabas una vida." },
+  { id: "secretos",  nombre: "Confesor",             desc: "Descubre los 11 secretos del vaquero." },
+  { id: "finales",   nombre: "Forastero sin nombre", desc: "Descubre los 3 finales." },
+  { id: "curioso",   nombre: "Curioso",              desc: "Toca el cartel, la lámpara y la puerta." },
+];
+// Colores del dorso de las cartas: [fondo, adornos]
+const DORSOS = {
+  rojo:   { nombre: "Rojo",   fondo: "#6e1f1f", adorno: "#c9a24a", logro: null },
+  azul:   { nombre: "Azul",   fondo: "#1f3a6e", adorno: "#c9d4ea", logro: "victoria" },
+  negro:  { nombre: "Negro",  fondo: "#151515", adorno: "#b33030", logro: "intocable" },
+  dorado: { nombre: "Dorado", fondo: "#8a6a1e", adorno: "#fff0b8", logro: "pesadilla" },
+};
+// Cola de cartelitos de "LOGRO" (si ganas dos a la vez, salen uno detras de otro)
+let avisosLogro = [];
+function conseguirLogro(id) {
+  if (stats.logros[id]) return;   // ya lo tenias
+  stats.logros[id] = true;
+  guardarStats();
+  const l = LOGROS.find((x) => x.id === id);
+  avisosLogro.push({ nombre: l.nombre, extra: l.dorso ? `Nuevo dorso de cartas: ${DORSOS[l.dorso].nombre} (cámbialo en Opciones)` : "", t: null });
+}
 function guardarSecretos() { try { localStorage.setItem("vaquero_secretos", String(secretosVistos)); } catch (e) {} }
-let verLeyenda = false;     // ¿esta abierta la leyenda en el menu?
+let panel = null;           // ventana abierta en el menu: "leyenda", "diario", "logros", "opciones" o null
 let esperas = [];           // cosas que pasaran dentro de un rato: { t, fn }
 let finTipo = "";           // "muerte", "perder" o "escape"
 let armaFinal = "escopeta";
@@ -214,6 +263,122 @@ function maxApuesta() {
   const p = partida;
   return Math.max(1, Math.min(APUESTA_MAX, p.fichas.j, p.fichas.v));
 }
+// ¿Que manía tiene ahora el vaquero? "nervioso", "confiado" o null. En Pesadilla, cara de poker siempre.
+function ticVaquero() {
+  const p = partida;
+  if (escena !== "mesa" || !p || p.terminada || dificultad === "pesadilla") return null;
+  if (p.fase === "fin" || p.fase === "moneda") return null;
+  if (p.juego === "veintiuno") {
+    if (!p.manos || p.fase !== "juego") return null;
+    const mano = p.manos.v;
+    // ¿Le queda alguna carta que no le haga pasarse pronto? Si no, suda.
+    const salvavidas = mano.some((c) => c.tipo !== "num" || p.total + c.valor <= LIMITE - 3);
+    if (!salvavidas) return "nervioso";
+    if (mano.some((c) => c.tipo === "espejo") && p.total >= 14) return "confiado";   // guarda un espejo: sonrie
+    return null;
+  }
+  return p.tic || null;   // Duelo, Baraja Maldita y Mentiroso lo apuntan en partida.tic
+}
+
+// "quien" pierde la mano. Normalmente paga fichas; si era "todo o nada", paga una vida.
+function pagarMano(quien, n, texto) {
+  const p = partida;
+  if (p.apuestaVida) {
+    p.apuestaVida = false;
+    if (quien === "v") conseguirLogro("todo");
+    perderVida(quien, texto + (quien === "j" ? " · Todo o nada: ¡pierdes una vida!" : " · Todo o nada: ¡el vaquero pierde una vida!"));
+  } else perderFichas(quien, n, texto);
+}
+
+// Botones de la tienda del sotano: cada objeto se puede usar una vez por partida
+const TIENDA = {
+  lupa:   { nombre: "Lupa",   precio: 2, desc: "Lupa (2 fichas): ves cartas del vaquero." },
+  whisky: { nombre: "Whisky", precio: 0, desc: "Whisky (gratis): un trago y +2 fichas." },
+  vela:   { nombre: "Vela",   precio: 1, desc: "Vela (1 ficha): con luz, el vaquero no puede hacer trampas." },
+};
+// ¿Es un momento en el que te toca decidir algo? (solo entonces se puede usar la tienda)
+function decidesTu() {
+  const p = partida;
+  if (!enJuego() || dialogo || verReglas || p.trampa) return false;
+  if (p.juego === "veintiuno") return p.fase === "apuesta" || (p.fase === "juego" && p.turno === "j");
+  if (p.juego === "duelo") return ["elegir", "apuesta", "responder"].includes(p.fase);
+  if (p.juego === "maldita") return p.fase === "turno" && p.turno === "j";
+  if (p.juego === "mentiroso") return ["elegirCarta", "decir", "creer"].includes(p.fase);
+  return false;
+}
+function puedeUsar(obj) {
+  const p = partida;
+  if (!decidesTu() || p.usados[obj]) return false;
+  if (TIENDA[obj].precio >= p.fichas.j) return false;   // siempre te tiene que quedar 1 ficha
+  if (obj === "lupa") {
+    if (p.juego === "veintiuno") return !!p.manos;
+    if (p.juego === "maldita") return !p.visto.j && p.mazo.length > 0;
+    if (p.juego === "mentiroso") return p.fase === "creer";
+  }
+  return true;
+}
+function usarObjeto(obj) {
+  const p = partida;
+  if (!puedeUsar(obj)) return;
+  p.usados[obj] = true;
+  p.fichas.j -= TIENDA[obj].precio;
+  if (obj === "whisky") {
+    p.fichas.j += 2;
+    sonido("trago");
+    comentar("Bebe, forastero. Que nadie diga que Jeremías no invita.");
+  }
+  if (obj === "vela") {
+    p.vela = true;
+    comentar("¿Una vela? ...Como quieras.");
+  }
+  if (obj === "lupa") {
+    if (p.juego === "veintiuno") p.manos.v.forEach((c) => { c._lupa = true; });
+    if (p.juego === "duelo") {
+      if (p.cartaV) p.cartaV._lupa = true;
+      else barajar([...p.manos.v]).slice(0, 2).forEach((c) => { c._lupa = true; });
+    }
+    if (p.juego === "maldita") { p.visto.j = true; avisar(`La lupa te deja ver la carta de arriba: ${nombreCarta(p.mazo[p.mazo.length - 1])}`); }
+    if (p.juego === "mentiroso") p.cartaDecl._lupa = true;
+    comentar("Deja de mirar mis cartas con ese trasto.");
+  }
+}
+
+// Texto cortito que se ve en una carta con la lupa
+function nombreCorto(c) {
+  if (c.tipo === "num") return rango(c) + c.palo;
+  return rango(c) || { sombra: "Somb", polvo: "Polvo" }[c.tipo] || "?";
+}
+
+// ---------- TRAMPAS DEL VAQUERO (solo en Pesadilla) ----------
+const DUR_TRAMPA = 1.8;   // segundos que tienes para pillarle
+function puedeHacerTrampa() {
+  const p = partida;
+  return dificultad === "pesadilla" && !p.vela && !p.trampaEnMano;
+}
+// Empieza la trampa: algo brilla en su manga. Si no le pillas a tiempo, "alSalirBien" cambia la carta.
+function hacerTrampa(alSalirBien) {
+  const p = partida;
+  const truco = { t: tiempoTotal };
+  p.trampa = truco;
+  p.trampaEnMano = true;   // como mucho una trampa por mano
+  despues(DUR_TRAMPA, () => {
+    if (!enJuego() || p.trampa !== truco) return;   // le pillaste (o la partida termino)
+    p.trampa = null;
+    alSalirBien();
+  });
+}
+function pillarTrampa() {
+  const p = partida;
+  if (!p || !p.trampa) return;
+  p.trampa = null;
+  p.fase = "fin";
+  sonido("pillado");
+  conseguirLogro("trampa");
+  comentar("¡¿Qué?! ...Yo no he hecho nada. Nada.");
+  perderVida("v", "¡Le pillas una carta en la manga! El vaquero pierde una vida.");
+  siguienteMano();
+}
+
 // Rango que se ve en la esquina de la carta: A, 2..10, J, Q, K
 function rango(c) {
   if (c.tipo === "num") return c.valor === 1 ? "A" : String(c.valor);
@@ -235,7 +400,13 @@ function marcar(c, origen, retraso = 0) {
 // ---------- SONIDO (se fabrica con codigo, sin archivos) ----------
 let audio = null, silencio = false;
 function iniciarAudio() {
-  if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (!audio) {
+    try {
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      audio.maestro = audio.createGain();   // volumen general: todos los sonidos pasan por aqui
+      audio.maestro.connect(audio.destination);
+    } catch (e) { audio = null; }
+  }
   if (audio && audio.state === "suspended") audio.resume();
 }
 function ruido(dur, vol, freq, tipoFiltro = "highpass") {
@@ -246,7 +417,7 @@ function ruido(dur, vol, freq, tipoFiltro = "highpass") {
   const src = audio.createBufferSource(); src.buffer = buf;
   const f = audio.createBiquadFilter(); f.type = tipoFiltro; f.frequency.value = freq;
   const g = audio.createGain(); g.gain.value = vol;
-  src.connect(f); f.connect(g); g.connect(audio.destination); src.start();
+  src.connect(f); f.connect(g); g.connect(audio.maestro); src.start();
 }
 function tono(freq, dur, vol, tipo = "sine", freqFinal = null) {
   const o = audio.createOscillator(); o.type = tipo;
@@ -255,11 +426,12 @@ function tono(freq, dur, vol, tipo = "sine", freqFinal = null) {
   const g = audio.createGain();
   g.gain.setValueAtTime(vol, audio.currentTime);
   g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
-  o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + dur);
+  o.connect(g); g.connect(audio.maestro); o.start(); o.stop(audio.currentTime + dur);
 }
 function sonido(nombre) {
   if (!audio || silencio) return;
   try {
+    audio.maestro.gain.value = stats.opciones.volumen;   // el volumen de las opciones
     if (nombre === "carta") ruido(0.07, 0.25, 2500);
     if (nombre === "ficha") { tono(1800, 0.05, 0.08); setTimeout(() => tono(2300, 0.05, 0.06), 60); }
     if (nombre === "letra") {   // la "voz" del vaquero cambia con su humor
@@ -269,6 +441,7 @@ function sonido(nombre) {
     }
     if (nombre === "tic") tono(1400, 0.02, 0.012, "square");                 // reloj de pared
     if (nombre === "tac") tono(1050, 0.02, 0.012, "square");
+    if (nombre === "tecla") tono(800 + Math.random() * 300, 0.025, 0.04, "square");          // maquina de escribir
     if (nombre === "viento") ruido(2.5, 0.035, 350, "lowpass");             // rafaga de viento
     if (nombre === "crujido") tono(80 + Math.random() * 40, 0.25, 0.03, "sawtooth", 50);   // la madera cruje
     if (nombre === "boton") tono(600, 0.04, 0.05);
@@ -277,6 +450,11 @@ function sonido(nombre) {
     if (nombre === "bang") { ruido(1.0, 1.0, 120, "lowpass"); ruido(0.3, 0.8, 1000); tono(60, 0.7, 0.6, "sine", 30); }
     if (nombre === "puerta") { tono(170, 1.4, 0.12, "sawtooth", 85); }
     if (nombre === "moneda") { tono(2600, 0.25, 0.08); setTimeout(() => tono(3100, 0.4, 0.06), 90); }
+    if (nombre === "logro") { tono(660, 0.15, 0.08, "triangle"); setTimeout(() => tono(880, 0.15, 0.08, "triangle"), 120); setTimeout(() => tono(1320, 0.35, 0.08, "triangle"), 240); }
+    if (nombre === "latido") { tono(60, 0.15, 0.25); setTimeout(() => tono(52, 0.18, 0.2), 180); }   // corazon: pum-pum
+    if (nombre === "zumbido") tono(55, 3.5, 0.04, "sawtooth", 50);                                   // nota grave de tension
+    if (nombre === "pillado") { tono(300, 0.1, 0.15, "square"); setTimeout(() => tono(600, 0.25, 0.15, "square"), 100); }
+    if (nombre === "trago") { ruido(0.3, 0.08, 600, "lowpass"); setTimeout(() => ruido(0.25, 0.06, 500, "lowpass"), 350); }
   } catch (e) {}
 }
 
@@ -310,7 +488,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "f" || e.key === "F") { cambiarPantallaCompleta(); return; }
   if (e.key === "Escape") {   // Esc en la mesa: pregunta si quieres volver al menu (Esc otra vez = no)
     if (escena === "mesa") verSalir = !verSalir;
-    else if (escena === "menu") verLeyenda = false;
+    else if (escena === "menu") panel = null;
     return;
   }
   if (e.key !== " " && e.key !== "Enter") return;
@@ -336,7 +514,10 @@ function avanzarDialogo() {
 function cambiarEscena(nueva) {
   escena = nueva;
   tiempoEscena = 0;
-  if (nueva === "fin") { stats.finales[finTipo] = true; guardarStats(); }   // apunta el final que has visto
+  if (nueva === "fin") {   // apunta el final que has visto
+    stats.finales[finTipo] = true; guardarStats();
+    if (Object.keys(stats.finales).length >= 3) conseguirLogro("finales");
+  }
 }
 
 function empezarJuego() {
@@ -350,7 +531,7 @@ function empezarJuego() {
   eligiendo = false;
   juegoElegido = null;
   verReglas = false;
-  verLeyenda = false;
+  panel = null;
   verSalir = false;
   fichasVolando = [];
   golpe = null;
@@ -374,6 +555,7 @@ function volverAlMenu() {
   derrotasVaquero = 0;   // en el menu el vaquero vuelve a estar tranquilo
   revancha = false;
   esperas = [];
+  animVaquero = null;
   cambiarEscena("menu");
 }
 
@@ -407,7 +589,13 @@ function empezarPartida(juego, dif = "normal") {
     empieza: gana,      // quien empieza la proxima mano (despues se va turnando)
     fase: "moneda",
     moneda: { t: tiempoTotal, gana },
+    usados: {},          // objetos de la tienda ya usados en esta partida
+    todoUsado: false,    // "todo o nada" solo una vez por partida
+    apuestaVida: false,  // ¿la mano de ahora es a todo o nada?
+    vela: false,         // con la vela encendida no hay trampas
+    trampa: null,        // trampa en marcha: { t }
   };
+  if (juego !== "maldita") despues(DUR_MONEDA + 0.6, () => empezarAnim("barajar"));   // el vaquero baraja
   despues(DUR_MONEDA, () => sonido("moneda"));
   despues(DUR_MONEDA + 1.2, () => {
     if (!enJuego()) return;
@@ -423,9 +611,12 @@ function enJuego() { return partida && !partida.terminada; }
 function empezarMano() {
   if (!enJuego()) return;
   const p = partida;
+  p.trampaEnMano = false;
+  p.apuestaVida = false;
   if (p.juego === "veintiuno") manoVeintiuno();
   if (p.juego === "duelo") manoDuelo();
   if (p.juego === "maldita") manoMaldita();
+  if (p.juego === "mentiroso") manoMentiroso();
 }
 
 function siguienteMano() {
@@ -468,6 +659,7 @@ function reaccionar(ganador) {
       comentar(FRASES.secretos[secretosVistos]);
       secretosVistos++;
       guardarSecretos();
+      if (secretosVistos >= FRASES.secretos.length) conseguirLogro("secretos");
     } else comentar(azar(FRASES.ganaMano));   // ya te lo ha contado todo
   }
   else if (humor() === "loco") comentar(azar(FRASES.locuras));
@@ -481,6 +673,9 @@ function finPartida(ganador) {
   if (ganador === "j") {
     derrotasVaquero++;
     stats.ganadas++; guardarStats();
+    conseguirLogro("victoria");
+    if (partida && partida.vidas.j === partida.vidasMax.j) conseguirLogro("intocable");
+    if (dificultad === "pesadilla") conseguirLogro("pesadilla");
     const n = derrotasVaquero;
     if (n >= 4) decir(FRASES.derrota4, empezarMuerte);
     else if (n === 3) decir(FRASES.derrota3, () => { partida = null; decidiendoPuerta = true; });
@@ -565,7 +760,7 @@ function jugarVeintiuno(quien, idx) {
 
   if (p.total > LIMITE) {
     p.fase = "fin";
-    perderFichas(quien, p.apuesta, (quien === "j" ? `¡Te pasas de ${LIMITE}!` : `¡El vaquero se pasa de ${LIMITE}!`) + ` (${p.total})`);
+    pagarMano(quien, p.apuesta, (quien === "j" ? `¡Te pasas de ${LIMITE}!` : `¡El vaquero se pasa de ${LIMITE}!`) + ` (${p.total})`);
     reaccionar(otro(quien));
     siguienteMano();
     return;
@@ -586,9 +781,21 @@ function turnoVaqueroVeintiuno() {
   const p = partida;
   if (!enJuego() || p.fase !== "juego" || p.turno !== "v") return;
   const mano = p.manos.v;
+  if (p.trampa) return;   // esta haciendo trampas: espera
   if (seDespista()) { jugarVeintiuno("v", Math.floor(Math.random() * mano.length)); return; }   // se despista
   const buscar = (tipo) => mano.findIndex((c) => c.tipo === tipo);
   const seguras = mano.map((c, i) => ({ c, i })).filter((o) => o.c.tipo === "num" && p.total + o.c.valor <= LIMITE);
+  // Sin salida y en Pesadilla: ¡trampa! Saca una J de la manga y la cambia por su carta mas alta
+  const sinSalida = !seguras.length && buscar("espejo") < 0 && buscar("pasa") < 0 && buscar("menos3") < 0;
+  if (sinSalida && puedeHacerTrampa() && Math.random() < 0.75) {
+    hacerTrampa(() => {
+      let peor = 0;
+      mano.forEach((c, i) => { if (c.tipo === "num" && c.valor > (mano[peor].valor || 0)) peor = i; });
+      mano[peor] = { tipo: "pasa", palo: "♣" };
+      turnoVaqueroVeintiuno();
+    });
+    return;
+  }
   let idx;
   if (p.total >= LIMITE - 5 && buscar("espejo") >= 0 && Math.random() < 0.6) idx = buscar("espejo");
   else if (seguras.length) idx = seguras.sort((a, b) => b.c.valor - a.c.valor)[0].i;  // la mas alta sin pasarse
@@ -700,6 +907,14 @@ function vaqueroDuelo() {
   const mano = p.manos.v;
   const nums = mano.map((c, i) => ({ c, i })).filter((o) => o.c.tipo === "num");
   const mejor = nums.length ? Math.max(...nums.map((o) => o.c.valor)) : 0;
+  if (p.apuestaVida) {   // todo o nada: se juega su mejor carta, sin retirarse
+    const idx = nums.length ? nums.sort((a, b) => b.c.valor - a.c.valor)[0].i : 0;
+    p.cartaV = marcar(mano.splice(idx, 1)[0], "manoV");
+    sonido("carta");
+    p.fase = "revelar";
+    despues(1.2, resolverDuelo);
+    return;
+  }
 
   // ¿Se retira? Si apuestas el maximo y el tiene cartas malas, puede asustarse (¡farol!)
   if (p.apuesta === maxApuesta() && p.apuesta > 1 && mejor <= 5 && Math.random() < (dificultad === "pesadilla" ? 0.25 : 0.6)) {
@@ -707,6 +922,19 @@ function vaqueroDuelo() {
     perderFichas("v", 1, "El vaquero se retira. Te llevas 1 ficha.");
     comentar("No me fío de ti.");
     siguienteMano();
+    return;
+  }
+
+  // Pesadilla y malas cartas: ¡trampa! Saca un 10 de la manga
+  if (mejor <= 6 && puedeHacerTrampa() && Math.random() < 0.5) {
+    hacerTrampa(() => {
+      const peor = nums.length ? nums.sort((a, b) => a.c.valor - b.c.valor)[0].i : 0;
+      mano.splice(peor, 1);
+      p.cartaV = marcar({ tipo: "num", valor: 10, palo: azar(PALOS) }, "manoV");
+      sonido("carta");
+      p.fase = "revelar";
+      despues(1.2, resolverDuelo);
+    });
     return;
   }
 
@@ -741,9 +969,9 @@ function resolverDuelo() {
   sonido("carta");
   const ganador = compararDuelo(p.cartaJ, p.cartaV);
   const txt = `${nombreCarta(p.cartaJ)} contra ${nombreCarta(p.cartaV)}`;
-  if (!ganador) avisar(txt + ": nadie gana.");
+  if (!ganador) { avisar(txt + ": nadie gana."); p.apuestaVida = false; }
   else {
-    perderFichas(otro(ganador), p.apuesta, txt + (ganador === "j" ? ": ¡ganas la mano!" : ": gana el vaquero."));
+    pagarMano(otro(ganador), p.apuesta, txt + (ganador === "j" ? ": ¡ganas la mano!" : ": gana el vaquero."));
     reaccionar(ganador);
   }
   siguienteMano();
@@ -769,10 +997,19 @@ function manoMaldita() {
   if (!p.mazo || p.mazo.length === 0) nuevaBarajaMaldita();
   if (!p.turno) p.turno = "j";
   p.fase = "turno";
+  ticMaldita();
   if (p.turno === "v") despues(PAUSA_VAQUERO, vaqueroMaldita);
 }
 
 function calaverasQuedan() { return partida.mazo.filter((c) => c === "calavera").length; }
+
+// TIC de la Baraja Maldita: "las cartas le hablan". Si arriba hay una calavera, muchas veces se pone nervioso
+// (y alguna vez se pone nervioso sin motivo, para despistar)
+function ticMaldita() {
+  const p = partida;
+  const arriba = p.mazo[p.mazo.length - 1];
+  p.tic = p.turno === "j" && ((arriba === "calavera" && Math.random() < 0.6) || Math.random() < 0.08) ? "nervioso" : null;
+}
 
 function robarMaldita(quien, prefijo) {
   const p = partida;
@@ -798,6 +1035,7 @@ function accionMaldita(quien, accion) {
     else { avisar("El vaquero mira la carta de arriba..."); despues(PAUSA_VAQUERO, vaqueroMaldita); }
     return;   // mirar no gasta el turno
   }
+  p.tic = null;
   if (accion === "robar") robarMaldita(quien, "");
   if (accion === "empujon") {
     p.objetos[quien].empujon--;
@@ -810,6 +1048,7 @@ function accionMaldita(quien, accion) {
     if (p.mazo.length === 0) nuevaBarajaMaldita();
     p.turno = otro(quien);
     p.fase = "turno";
+    ticMaldita();
     if (p.turno === "v") despues(PAUSA_VAQUERO, vaqueroMaldita);
   });
 }
@@ -829,6 +1068,126 @@ function vaqueroMaldita() {
 }
 
 // =====================================================================
+//  JUEGO 4: EL MENTIROSO (se desbloquea al ver los 3 finales)
+// =====================================================================
+// Cada uno tiene 5 cartas (As a 10). Quien "declara" pone una carta boca abajo y dice cuanto vale.
+// Puede decir la verdad... o mentir. El otro decide: "Te creo" o "¡Mentira!".
+const cartaMentiroso = () => ({ tipo: "num", valor: 1 + Math.floor(Math.random() * 10), palo: azar(PALOS) });
+const nombreValor = (n) => (n === 1 ? "un As" : `un ${n}`);
+const premioMentiroso = (n) => (n >= 6 ? 2 : 1);   // decir un numero alto da mas fichas (y es mas sospechoso)
+
+function manoMentiroso() {
+  const p = partida;
+  if (!p.manos || p.manos.j.length === 0 || p.manos.v.length === 0) {
+    p.manos = { j: [], v: [] };
+    for (let i = 0; i < 5; i++) {
+      p.manos.j.push(marcar(cartaMentiroso(), "mazo", i * 0.15));
+      p.manos.v.push(marcar(cartaMentiroso(), "mazo", i * 0.15 + 0.07));
+    }
+    sonido("carta");
+  }
+  if (!p.memoria) p.memoria = { vistas: 0, mentiras: 0 };   // lo que el vaquero recuerda de tus mentiras
+  p.cartaDecl = null;
+  p.valorDicho = null;
+  p.tic = null;
+  p.declara = p.empieza;
+  p.empieza = otro(p.empieza);
+  if (p.declara === "j") p.fase = "elegirCarta";
+  else { p.fase = "vaqueroDeclara"; despues(PAUSA_VAQUERO, vaqueroDeclara); }
+}
+
+// Tu turno de declarar: primero eliges carta, luego dices un numero
+function elegirMentiroso(idx) {
+  if (!enJuego() || partida.fase !== "elegirCarta") return;
+  const p = partida;
+  p.cartaDecl = marcar(p.manos.j.splice(idx, 1)[0], "manoJ");
+  sonido("carta");
+  p.fase = "decir";
+}
+function decirMentiroso(n) {
+  if (!enJuego() || partida.fase !== "decir") return;
+  const p = partida;
+  p.valorDicho = n;
+  p.fase = "vaqueroPiensa";
+  avisar(`Dices que es ${nombreValor(n)}. El vaquero te mira...`);
+  despues(PAUSA_VAQUERO + 0.4, vaqueroResponde);
+}
+
+// El vaquero decide si te cree
+function vaqueroResponde() {
+  const p = partida;
+  if (!enJuego() || p.fase !== "vaqueroPiensa") return;
+  const n = p.valorDicho;
+  let prob = n >= 8 ? 0.55 : n >= 6 ? 0.35 : 0.15;                         // los numeros altos huelen a mentira
+  if (p.memoria.vistas > 0) prob += 0.2 * (p.memoria.mentiras / p.memoria.vistas);   // si le has mentido antes, desconfia mas
+  if (dificultad === "pesadilla") prob += 0.1;
+  const acusa = seDespista() ? Math.random() < 0.5 : Math.random() < prob;
+  if (acusa) { comentar(azar(["¡Mentira!", "Eso no te lo crees ni tú.", "Enséñamela."])); despues(0.8, () => destaparMentiroso("v")); }
+  else { comentar(azar(["Te creo... por esta vez.", "Hm. Vale.", "Si tú lo dices."])); creerMentiroso(); }
+}
+
+// Le toca declarar al vaquero
+function vaqueroDeclara() {
+  const p = partida;
+  if (!enJuego() || p.fase !== "vaqueroDeclara") return;
+  const mano = p.manos.v;
+  const idx = Math.floor(Math.random() * mano.length);
+  const c = mano[idx];
+  let dice = c.valor;
+  // Si su carta es mala, a veces miente diciendo un numero alto
+  const ganasDeMentir = dificultad === "facil" ? 0.65 : 0.5;
+  if (c.valor < 7 && Math.random() < ganasDeMentir) dice = 7 + Math.floor(Math.random() * 3);
+  p.cartaDecl = marcar(mano.splice(idx, 1)[0], "manoV");
+  p.valorDicho = dice;
+  // TIC: cuando miente se pone nervioso (en Normal no siempre se le nota; en Pesadilla nunca)
+  const miente = dice !== c.valor;
+  const seLeNota = dificultad === "facil" ? 0.9 : dificultad === "normal" ? 0.7 : 0;
+  p.tic = (miente && Math.random() < seLeNota) || (!miente && Math.random() < 0.08) ? "nervioso" : null;
+  sonido("carta");
+  comentar(`Es ${nombreValor(dice)}. Palabra de Cuervo.`);
+  p.fase = "creer";
+}
+
+// "Te creo": quien declaro cobra, y la carta no se ensena
+function creerMentiroso() {
+  const p = partida;
+  if (!enJuego()) return;
+  p.fase = "fin";
+  p.tic = null;
+  const n = premioMentiroso(p.valorDicho);
+  const quien = p.declara;
+  perderFichas(otro(quien), n, quien === "j" ? `Te cree. Cobras ${n} ficha${n > 1 ? "s" : ""}.` : `Le crees. Le pagas ${n} ficha${n > 1 ? "s" : ""}.`);
+  p.cartaDecl = null;
+  siguienteMano();
+}
+
+// "¡Mentira!": se da la vuelta a la carta. Si mintio, paga el mentiroso; si no, paga quien acuso.
+function destaparMentiroso(acusa) {
+  const p = partida;
+  if (!enJuego()) return;
+  p.fase = "fin";
+  p.tic = null;
+  p.reveladoEn = tiempoTotal;
+  sonido("carta");
+  const declara = p.declara;
+  const mintio = p.cartaDecl.valor !== p.valorDicho;
+  if (declara === "j") { p.memoria.vistas++; if (mintio) p.memoria.mentiras++; }
+  const real = `Era ${nombreValor(p.cartaDecl.valor)}`;
+  if (mintio) {
+    if (declara === "v") {
+      stats.mentirasPilladas = (stats.mentirasPilladas || 0) + 1; guardarStats();
+      if (stats.mentirasPilladas >= 3) conseguirLogro("mentiras");
+    }
+    pagarMano(declara, 2, `${real}: ${declara === "j" ? "¡te pilla mintiendo! Pagas 2." : "¡le pillas mintiendo! Te paga 2."}`);
+    reaccionar(acusa);
+  } else {
+    pagarMano(acusa, 2, `${real}: ${acusa === "j" ? "decía la verdad. Pagas 2." : "¡decías la verdad! El vaquero te paga 2."}`);
+    reaccionar(declara);
+  }
+  siguienteMano();
+}
+
+// =====================================================================
 //  ACTUALIZAR
 // =====================================================================
 function actualizar(dt) {
@@ -842,7 +1201,7 @@ function actualizar(dt) {
   if (dialogo) {
     const frase = dialogo.frases[dialogo.i];
     const antes = Math.floor(dialogo.letras);
-    dialogo.letras = Math.min(frase.length, dialogo.letras + VELOCIDAD_TEXTO * dt);
+    dialogo.letras = Math.min(frase.length, dialogo.letras + VELOCIDAD_TEXTO * stats.opciones.texto * dt);
     if (Math.floor(dialogo.letras) !== antes && Math.floor(dialogo.letras) % 3 === 0) sonido("letra");
   }
   if (bocadillo && (bocadillo.vida -= dt) <= 0) bocadillo = null;
@@ -872,8 +1231,25 @@ function actualizar(dt) {
     ambiente.viento -= dt;
     if (ambiente.viento <= 0) { sonido(Math.random() < 0.6 ? "viento" : "crujido"); ambiente.viento = 7 + Math.random() * 9; }
   }
+
+  // Musica de tension en la mesa: una nota grave de fondo y, si alguien esta a 1 vida, un corazon
+  if (escena === "mesa" && partida && !partida.terminada) {
+    ambiente.zumbido -= dt;
+    if (ambiente.zumbido <= 0) { sonido("zumbido"); ambiente.zumbido = 4; }
+    if (partida.vidas.j === 1 || partida.vidas.v === 1) {
+      ambiente.latido -= dt;
+      if (ambiente.latido <= 0) { sonido("latido"); ambiente.latido = partida.vidas.j === 1 ? 0.75 : 1.1; }   // si eres tu, late mas rapido
+    }
+  }
+
+  // Manías del vaquero: cada 10-18 segundos bebe un trago o se coloca el sombrero
+  if (animVaquero && tiempoTotal - animVaquero.t > animVaquero.dur) animVaquero = null;
+  if (escena === "mesa" && !dialogo && !animVaquero && !(partida && partida.trampa)) {
+    relojAnim -= dt;
+    if (relojAnim <= 0) { empezarAnim(Math.random() < 0.55 ? "beber" : "sombrero"); relojAnim = 10 + Math.random() * 8; }
+  }
 }
-const ambiente = { reloj: 1, tic: true, viento: 5 };
+const ambiente = { reloj: 1, tic: true, viento: 5, zumbido: 1, latido: 0 };
 
 // ---------- ESCENA FINAL: el vaquero coge el arma ----------
 // Momentos clave (en segundos desde que empieza la escena)
@@ -964,14 +1340,21 @@ function carta(c, x, y, w, h, boca = true, accion = null, resaltar = false, anim
   ctx.shadowColor = "rgba(0,0,0,0.6)"; ctx.shadowBlur = 8 * s;
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 6 * s);
   if (!boca) {
-    // Dorso: rojo oscuro con marco dorado y un rombo en el centro
-    ctx.fillStyle = "#6e1f1f"; ctx.fill();
+    // Dorso: color elegido en Opciones, con marco y un rombo en el centro
+    const d = DORSOS[stats.opciones.dorso] || DORSOS.rojo;
+    ctx.fillStyle = d.fondo; ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "#c9a24a"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = d.adorno; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.roundRect(x + w * 0.12, y + h * 0.09, w * 0.76, h * 0.82, 4 * s);
-    ctx.strokeStyle = "rgba(201,162,74,0.6)"; ctx.stroke();
+    ctx.globalAlpha = 0.6; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(x + w / 2, y + h * 0.3); ctx.lineTo(x + w * 0.7, y + h / 2); ctx.lineTo(x + w / 2, y + h * 0.7); ctx.lineTo(x + w * 0.3, y + h / 2); ctx.closePath();
-    ctx.fillStyle = "rgba(201,162,74,0.45)"; ctx.fill();
+    ctx.globalAlpha = 0.45; ctx.fillStyle = d.adorno; ctx.fill();
+    ctx.globalAlpha = 1;
+    if (c && c._lupa) {   // la lupa de la tienda: deja ver la carta a traves del dorso
+      ctx.fillStyle = "rgba(255,240,200,0.95)"; ctx.font = `bold ${Math.min(20 * s, w * 0.4)}px Georgia, serif`;
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(nombreCorto(c), x + w / 2, y + h / 2);
+    }
   } else {
     const fondo = c === "calavera" ? "#1c1a18" : c.tipo === "sombra" ? "#1d2238" : c.tipo === "polvo" ? "#c9ab78" : "#f2ead6";
     ctx.fillStyle = fondo; ctx.fill();
@@ -1154,7 +1537,8 @@ function aperturaPuerta() {
 function dibujarHabitacion() {
   const loco = humor() === "loco";
   // Parpadeo de la lampara
-  const probParpadeo = escena === "muerte" ? 0.18 : loco ? 0.06 : 0.012;
+  const conVela = escena === "mesa" && partida && partida.vela;   // con la vela, la luz no tiembla
+  const probParpadeo = conVela ? 0 : escena === "muerte" ? 0.18 : loco ? 0.06 : 0.012;
   const luz = Math.random() < probParpadeo ? 0.35 : 1;
   const balanceo = Math.sin(tiempoTotal * 1.2) * 0.12;
   const lx = W / 2 + Math.sin(balanceo) * 60 * s, ly = H * 0.17;
@@ -1201,18 +1585,23 @@ function dibujarHabitacion() {
 
   // Cosas de la habitacion en las que se puede hacer clic (el vaquero comenta algo)
   if (escena === "mesa" && !dialogo && !verReglas && !verSalir) {
-    const objeto = (x, y, w, h, frases) => zonas.push({ x, y, w, h, accion: () => comentar(azar(frases)) });
-    objeto(W * 0.16, H * 0.13, 90 * s, 120 * s, [
+    // Al tocar un objeto se apunta; si tocas los 3, logro "Curioso"
+    const objeto = (id, x, y, w, h, frases) => zonas.push({ x, y, w, h, accion: () => {
+      comentar(azar(frases));
+      stats.clics[id] = true; guardarStats();
+      if (stats.clics.cartel && stats.clics.lampara && stats.clics.puerta) conseguirLogro("curioso");
+    } });
+    objeto("cartel", W * 0.16, H * 0.13, 90 * s, 120 * s, [
       "Ese cartel... Ese hombre ya no existe.",
       "Quinientos dólares. Nadie vino a cobrarlos.",
       "No mires el cartel. Mira tus cartas.",
     ]);
-    objeto(lx - 30 * s, ly - 20 * s, 60 * s, 30 * s, [
+    objeto("lampara", lx - 30 * s, ly - 20 * s, 60 * s, 30 * s, [
       "No toques la lámpara. Es lo único que dejó Clementine.",
       "Cuando se apague del todo, se acabó la partida. Para siempre.",
       "Lleva parpadeando desde 1887.",
     ]);
-    if (abierta === 0) objeto(px, py, pw, ph, [
+    if (abierta === 0) objeto("puerta", px, py, pw, ph, [
       "Cerrada. Ya te lo dije.",
       "Esa puerta solo se abre para quien me gana. Tres veces.",
       "¿Oyes eso? Al otro lado tampoco hay nadie.",
@@ -1253,11 +1642,80 @@ function dibujarMesa(luz) {
   ctx.fillStyle = luz < 1 ? "#10291a" : "#174026";
   ctx.beginPath(); ctx.moveTo(W * 0.19, yT); ctx.lineTo(W * 0.81, yT); ctx.lineTo(W * 1.03, H); ctx.lineTo(-W * 0.03, H); ctx.closePath(); ctx.fill();
 
-  // Mano izquierda del vaquero apoyada en la mesa (la derecha, menos en la escena final)
   const cx = W / 2;
+  const m = posManos(cx, yT);
+  // La botella de whisky: en la mesa, o en su mano si esta bebiendo
+  if (escena !== "muerte") {
+    if (m.botella) dibujarBotella(m.botella.x, m.botella.y, m.inclina);
+    else dibujarBotella(cx + 118 * s, yT - 2 * s, 0);
+  }
+  // Baraja entre sus manos cuando baraja: una carta salta de un monton al otro
+  if (m.barajar !== null && m.barajar > 0.15 && m.barajar < 0.85) {
+    const w = 26 * s, h = 38 * s, f = (tiempoTotal * 6) % 1;
+    carta(null, cx - 34 * s, yT - 52 * s, w, h, false);
+    carta(null, cx + 8 * s, yT - 52 * s, w, h, false);
+    carta(null, mezcla(cx - 34 * s, cx + 8 * s, f), yT - 52 * s - Math.sin(f * Math.PI) * 22 * s, w, h, false);
+  }
+  // Manos del vaquero (la derecha desaparece en la escena final: ha ido a por el arma)
   ctx.fillStyle = "#d9d2c3";
-  ctx.beginPath(); ctx.arc(cx - 85 * s, yT + 6 * s, 7 * s, 0, Math.PI * 2); ctx.fill();
-  if (escena !== "muerte" || tiempoEscena < M.agacha) { ctx.beginPath(); ctx.arc(cx + 85 * s, yT + 6 * s, 7 * s, 0, Math.PI * 2); ctx.fill(); }
+  ctx.beginPath(); ctx.arc(m.i.x, m.i.y, 7 * s, 0, Math.PI * 2); ctx.fill();
+  if (escena !== "muerte" || tiempoEscena < M.agacha) { ctx.beginPath(); ctx.arc(m.d.x, m.d.y, 7 * s, 0, Math.PI * 2); ctx.fill(); }
+}
+
+// Botella de cristal verde. (x, y) = el cuello, por donde la coge. "ang" = cuanto la inclina para beber
+function dibujarBotella(x, y, ang) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.fillStyle = "rgba(38, 70, 40, 0.92)";
+  ctx.fillRect(-3 * s, -12 * s, 6 * s, 18 * s);                                     // cuello
+  ctx.beginPath(); ctx.roundRect(-9 * s, 4 * s, 18 * s, 34 * s, 4 * s); ctx.fill();  // cuerpo
+  ctx.fillStyle = "#c9b48a"; ctx.fillRect(-9 * s, 16 * s, 18 * s, 11 * s);          // etiqueta
+  ctx.fillStyle = "rgba(255,255,255,0.18)"; ctx.fillRect(-6 * s, 6 * s, 3 * s, 28 * s);   // brillo del cristal
+  ctx.restore();
+}
+
+// ---------- ANIMACIONES DEL VAQUERO (beber, colocarse el sombrero, barajar) ----------
+let animVaquero = null;   // { tipo, t, dur }
+let relojAnim = 12;       // segundos hasta la proxima manía
+function empezarAnim(tipo) {
+  if (escena !== "mesa") return;
+  const dur = { beber: 2.6, sombrero: 1.4, barajar: 1.3 }[tipo];
+  animVaquero = { tipo, t: tiempoTotal, dur };
+  if (tipo === "beber") despues(1.2, () => sonido("trago"));
+  if (tipo === "barajar") for (let i = 0; i < 6; i++) despues(0.25 + i * 0.13, () => sonido("carta"));
+}
+// Donde estan sus manos (y la botella y el sombrero) en este momento
+function posManos(cx, yT) {
+  const reposoI = { x: cx - 85 * s, y: yT + 6 * s }, reposoD = { x: cx + 85 * s, y: yT + 6 * s };
+  const r = { i: reposoI, d: reposoD, botella: null, inclina: 0, sombrero: 0, barajar: null };
+  const a = animVaquero;
+  if (!a || escena !== "mesa") return r;
+  const k = (tiempoTotal - a.t) / a.dur;
+  if (k < 0 || k > 1) return r;
+  const hy = yT - 165 * s;   // altura de la cabeza
+  const ir = (A, B, f) => ({ x: mezcla(A.x, B.x, suave(f)), y: mezcla(A.y, B.y, suave(f)) });
+  const tramo = (k0, k1) => entre((k - k0) / (k1 - k0), 0, 1);   // 0..1 dentro de un trozo de la animacion
+  if (a.tipo === "beber") {
+    const botella = { x: cx + 118 * s, y: yT - 2 * s }, boca = { x: cx + 16 * s, y: hy + 10 * s };
+    if (k < 0.2) r.d = ir(reposoD, botella, tramo(0, 0.2));
+    else if (k < 0.45) r.d = ir(botella, boca, tramo(0.2, 0.45));
+    else if (k < 0.65) r.d = boca;
+    else if (k < 0.85) r.d = ir(boca, botella, tramo(0.65, 0.85));
+    else r.d = ir(botella, reposoD, tramo(0.85, 1));
+    if (k >= 0.2 && k < 0.85) { r.botella = r.d; r.inclina = -2.0 * Math.min(tramo(0.3, 0.45), 1 - tramo(0.65, 0.78)); }
+  }
+  if (a.tipo === "sombrero") {
+    const ala = { x: cx + 42 * s, y: hy - 24 * s };
+    r.d = k < 0.35 ? ir(reposoD, ala, tramo(0, 0.35)) : k < 0.7 ? ala : ir(ala, reposoD, tramo(0.7, 1));
+    r.sombrero = k >= 0.35 && k < 0.7 ? Math.sin(tramo(0.35, 0.7) * Math.PI) * 7 * s : 0;
+  }
+  if (a.tipo === "barajar") {
+    const f = k < 0.15 ? tramo(0, 0.15) : k > 0.85 ? 1 - tramo(0.85, 1) : 1;
+    r.i = ir(reposoI, { x: cx - 30 * s, y: yT - 22 * s }, f);
+    r.d = ir(reposoD, { x: cx + 30 * s, y: yT - 22 * s }, f);
+    r.barajar = k;
+  }
+  return r;
 }
 
 // Donde esta la mano derecha del vaquero en la escena final
@@ -1295,8 +1753,10 @@ function dibujarVaquero() {
 
   const encorvado = suplica ? 10 * s : 0;   // un poco encorvado cuando suplica
   const hombro = { x: cx, y: yT - 120 * s + encorvado };
-  const manoD = escena === "muerte" ? manoDerechaFinal(cx, yT) : { x: cx + 85 * s, y: yT + 6 * s };
-  const codoI = { x: cx - 60 * s, y: yT - 55 * s };
+  const m = posManos(cx, yT);   // donde estan sus manos ahora (se mueven al beber, barajar...)
+  const manoD = escena === "muerte" ? manoDerechaFinal(cx, yT) : m.d;
+  const manoI = m.i;
+  const codoI = { x: mezcla(hombro.x, manoI.x, 0.5) - 25 * s, y: mezcla(hombro.y, manoI.y, 0.5) + 10 * s };
   const codoD = { x: mezcla(hombro.x, manoD.x, 0.5) + 25 * s, y: mezcla(hombro.y, manoD.y, 0.5) + 10 * s };
 
   // Abrigo largo: un trapecio oscuro con solapas, encima del cuerpo de palo
@@ -1314,13 +1774,13 @@ function dibujarVaquero() {
   ctx.lineCap = "round"; ctx.lineJoin = "round";
   ctx.strokeStyle = "#2b1f17"; ctx.lineWidth = 11 * s;
   ctx.beginPath();
-  ctx.moveTo(hombro.x - 18 * s, hombro.y); ctx.lineTo(codoI.x, codoI.y); ctx.lineTo(cx - 85 * s, yT + 2 * s);
+  ctx.moveTo(hombro.x - 18 * s, hombro.y); ctx.lineTo(codoI.x, codoI.y); ctx.lineTo(manoI.x, manoI.y - 4 * s);
   ctx.moveTo(hombro.x + 18 * s, hombro.y); ctx.lineTo(codoD.x, codoD.y); ctx.lineTo(manoD.x, manoD.y + (escena === "muerte" ? 0 : -4 * s));
   ctx.stroke();
   // Los huesos del stickman se ven por dentro, finitos
   ctx.strokeStyle = hueso; ctx.lineWidth = 2.5 * s;
   ctx.beginPath();
-  ctx.moveTo(hombro.x - 18 * s, hombro.y); ctx.lineTo(codoI.x, codoI.y); ctx.lineTo(cx - 85 * s, yT + 2 * s);
+  ctx.moveTo(hombro.x - 18 * s, hombro.y); ctx.lineTo(codoI.x, codoI.y); ctx.lineTo(manoI.x, manoI.y);
   ctx.moveTo(hombro.x + 18 * s, hombro.y); ctx.lineTo(codoD.x, codoD.y); ctx.lineTo(manoD.x, manoD.y);
   ctx.stroke();
 
@@ -1375,7 +1835,7 @@ function dibujarVaquero() {
   }
   ctx.shadowBlur = 0;
   // Tic del Duelo al Sol: "nervioso" (va de farol o tiene malas cartas) o "confiado" (carta buena)
-  const tic = escena === "mesa" && partida && partida.juego === "duelo" && partida.fase !== "fin" ? partida.tic : null;
+  const tic = ticVaquero();
   if (tic === "nervioso") {   // gota de sudor que cae por la frente
     const caida = (tiempoTotal * 10) % 16;
     ctx.fillStyle = "#9fd0ff";
@@ -1398,7 +1858,7 @@ function dibujarVaquero() {
   ctx.beginPath(); ctx.moveTo(cx + 5 * s, hy + 12 * s); ctx.lineTo(cx + 40 * s, hy + 2 * s + mordida); ctx.stroke();
 
   // Sombrero vaquero: copa con la parte de arriba hundida y ala que sube por los lados
-  const by = hy - 22 * s;   // altura del ala
+  const by = hy - 22 * s - m.sombrero;   // altura del ala (sube un poco cuando se lo coloca)
   ctx.fillStyle = "#4a2f1a";
   ctx.beginPath();          // copa
   ctx.moveTo(cx - 27 * s, by);
@@ -1557,6 +2017,13 @@ function dibujarPartida() {
     const total = APUESTA_MAX * bw + (APUESTA_MAX - 1) * hueco;
     for (let n = 1; n <= APUESTA_MAX; n++)
       boton(`Apostar ${n}`, W / 2 - total / 2 + (n - 1) * (bw + hueco), filaBotonesY, bw, bh, () => accion(n), turnoJ && n <= max);
+    // Todo o nada: una vez por partida, te juegas una vida en vez de fichas
+    if (!p.todoUsado) boton("Todo o nada (1 vida)", W / 2 + total / 2 + 14 * s, filaBotonesY, 190 * s, bh, () => {
+      p.todoUsado = true;
+      p.apuestaVida = true;
+      comentar("¿Tu vida contra la mía? Je... Acepto.");
+      accion(1);
+    }, turnoJ);
   };
 
   // Fila de cartas de una mano
@@ -1628,6 +2095,72 @@ function dibujarPartida() {
     texto(miTurno ? "Tu turno" : p.fase === "turno" ? "Turno del vaquero..." : "", W / 2, filaBotonesY + 66 * s, 18 * s, miTurno ? "#ffd36b" : "#aaa");
   }
 
+  if (p.juego === "mentiroso" && p.manos) {
+    filaCartas(p.manos.v, yT + 6 * s, 34 * s, 48 * s, false);
+    // La carta declarada en el centro: la tuya la ves tu; la del vaquero, boca abajo hasta que se destapa
+    const dx = W / 2 - 28 * s, dy = centroY - 40 * s;
+    if (p.cartaDecl) {
+      if (p.declara === "j") carta(p.cartaDecl, dx, dy, 56 * s, 80 * s, true);
+      else {
+        const revelada = p.fase === "fin";
+        carta(p.cartaDecl, dx, dy, 56 * s, 80 * s, revelada, null, false, revelada ? { t: p.reveladoEn, o: null, girar: true } : null);
+      }
+    }
+    if (p.valorDicho) texto(`«Es ${nombreValor(p.valorDicho)}»`, W / 2 + 120 * s, centroY, 22 * s, "#ffd36b");
+    const abajo = filaBotonesY + 18 * s;
+    if (p.fase === "elegirCarta") texto("Te toca declarar: elige una carta (el vaquero no la ve)", W / 2, abajo, 18 * s, "#ffd36b");
+    if (p.fase === "decir") {
+      texto("¿Qué dices que es? Di la verdad... o miente.", W / 2, filaBotonesY - 16 * s, 17 * s, "#ffd36b");
+      const bw = 54 * s, hueco = 8 * s, x0 = W / 2 - (10 * bw + 9 * hueco) / 2;
+      for (let n = 1; n <= 10; n++) boton(n === 1 ? "A" : String(n), x0 + (n - 1) * (bw + hueco), filaBotonesY, bw, 38 * s, () => decirMentiroso(n), turnoJ);
+    }
+    if (p.fase === "vaqueroPiensa") texto("El vaquero se lo está pensando...", W / 2, abajo, 18 * s, "#aaa");
+    if (p.fase === "vaqueroDeclara") texto("El vaquero está eligiendo carta...", W / 2, abajo, 18 * s, "#aaa");
+    if (p.fase === "creer") {
+      const n = premioMentiroso(p.valorDicho), bw = 230 * s;
+      boton(`Te creo (le pagas ${n})`, W / 2 - bw - 8 * s, filaBotonesY, bw, 40 * s, creerMentiroso, turnoJ);
+      boton("¡Mentira!", W / 2 + 8 * s, filaBotonesY, bw, 40 * s, () => destaparMentiroso("j"), turnoJ);
+    }
+    filaCartas(p.manos.j, filaManoY, cw, ch, true, turnoJ && p.fase === "elegirCarta" ? elegirMentiroso : null);
+  }
+
+  // Todo o nada en marcha: que se vea bien
+  if (p.apuestaVida) texto("TODO O NADA: quien pierda esta mano, pierde una vida", W / 2, 84 * s, 16 * s, "#ff6b4a");
+
+  // La vela de la tienda, encendida encima de la mesa
+  if (p.vela) {
+    const vx = W / 2 - 170 * s, vy = yT + 30 * s;
+    ctx.fillStyle = "#e8dcc0"; ctx.fillRect(vx - 5 * s, vy - 24 * s, 10 * s, 24 * s);
+    const llama = 1 + Math.sin(tiempoTotal * 13) * 0.15;
+    ctx.fillStyle = "rgba(255, 200, 90, 0.95)";
+    ctx.beginPath(); ctx.ellipse(vx, vy - 31 * s, 4 * s, 8 * s * llama, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // La tienda del sotano: tres objetos a la izquierda
+  texto("TIENDA", 20 * s, 112 * s, 13 * s, "#c9ad78", "left");
+  Object.entries(TIENDA).forEach(([clave, o], i) => {
+    const bx = 14 * s, by = 124 * s + i * 36 * s, bw = 138 * s, bh = 30 * s;
+    const etiqueta = p.usados[clave] ? `${o.nombre} (usada)` : `${o.nombre} (${o.precio ? o.precio + " ficha" + (o.precio > 1 ? "s" : "") : "gratis"})`;
+    boton(etiqueta, bx, by, bw, bh, () => usarObjeto(clave), puedeUsar(clave));
+    if (raton.x > bx && raton.x < bx + bw && raton.y > by && raton.y < by + bh) ayuda = o.desc;
+  });
+
+  // ¡Trampa! Una carta brilla en la manga del vaquero. Clic en el vaquero para pillarle.
+  if (p.trampa) {
+    const k = (tiempoTotal - p.trampa.t) / DUR_TRAMPA;
+    const gx = W / 2 + 62 * s, gy = yT - 48 * s;
+    ctx.save(); ctx.translate(gx, gy); ctx.rotate(-0.5);
+    ctx.fillStyle = "#f2ead6"; ctx.fillRect(-6 * s, -9 * s, 12 * s, 18 * s);
+    ctx.restore();
+    const brillo = (10 + Math.abs(Math.sin(tiempoTotal * 14)) * 14) * s * (1 - k * 0.4);
+    ctx.fillStyle = "rgba(255, 250, 210, 0.95)";
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - brillo); ctx.lineTo(gx + brillo * 0.25, gy); ctx.lineTo(gx, gy + brillo); ctx.lineTo(gx - brillo * 0.25, gy); ctx.closePath();
+    ctx.moveTo(gx - brillo, gy); ctx.lineTo(gx, gy + brillo * 0.25); ctx.lineTo(gx + brillo, gy); ctx.lineTo(gx, gy - brillo * 0.25); ctx.closePath();
+    ctx.fill();
+    zonas.push({ x: W / 2 - 100 * s, y: yT - 215 * s, w: 220 * s, h: 235 * s, accion: pillarTrampa });
+  }
+
   // Aviso en la mesa
   if (aviso) {
     ctx.font = `bold ${17 * s}px Georgia, serif`;
@@ -1643,11 +2176,11 @@ function dibujarPartida() {
 function dibujarReglas(juego) {
   ctx.fillStyle = "rgba(5, 3, 2, 0.88)"; ctx.fillRect(0, 0, W, H);
   const ancho = Math.min(W * 0.8, 700 * s), x = W / 2 - ancho / 2;
-  let y = H * 0.18;
-  texto(JUEGOS[juego].nombre, W / 2, y, 30 * s, "#e8d3a0"); y += 50 * s;
-  for (const linea of [...REGLAS[juego], REGLAS.comun]) {
-    const n = textoLargo("• " + linea, x, y, ancho, 18 * s, "#f3e3c0");
-    y += n * 18 * s * 1.3 + 10 * s;
+  let y = H * 0.1;
+  texto(JUEGOS[juego].nombre, W / 2, y, 30 * s, "#e8d3a0"); y += 44 * s;
+  for (const linea of [...REGLAS[juego], REGLAS.comun, ...REGLAS.extras]) {
+    const n = textoLargo("• " + linea, x, y, ancho, 16 * s, "#f3e3c0");
+    y += n * 16 * s * 1.3 + 8 * s;
   }
   texto("Haz clic para volver a la mesa", W / 2, y + 30 * s, 15 * s, "#8a7a60", "center", false);
   zonas.push({ x: 0, y: 0, w: W, h: H, accion: () => { verReglas = false; } });
@@ -1655,22 +2188,24 @@ function dibujarReglas(juego) {
 
 function dibujarEleccion() {
   const yT = H * 0.56;
-  const bw = 640 * s, bh = 52 * s;
+  const bw = 640 * s, bh = 44 * s, hueco = 8 * s;
   if (juegoElegido) {   // segundo paso: la dificultad
     texto(`${JUEGOS[juegoElegido].nombre}: ¿qué dificultad?`, W / 2, yT + 30 * s, 22 * s, "#f3e3c0");
     Object.entries(DIFICULTADES).forEach(([clave, d], i) => {
-      const y = yT + 60 * s + i * (bh + 12 * s);
+      const y = yT + 56 * s + i * (bh + hueco);
       boton(`${d.nombre}  —  ${d.desc}`, W / 2 - bw / 2, y, bw, bh, () => empezarPartida(juegoElegido, clave));
     });
-    boton("← Otro juego", W / 2 - 80 * s, yT + 60 * s + 3 * (bh + 12 * s), 160 * s, 32 * s, () => { juegoElegido = null; });
+    boton("← Otro juego", W / 2 - 80 * s, yT + 56 * s + 3 * (bh + hueco), 160 * s, 32 * s, () => { juegoElegido = null; });
     return;
   }
   texto("¿A qué quieres jugar?", W / 2, yT + 30 * s, 22 * s, "#f3e3c0");
   Object.entries(JUEGOS).forEach(([clave, j], i) => {
-    const y = yT + 60 * s + i * (bh + 12 * s);
-    boton(`${j.nombre}  —  ${j.desc}`, W / 2 - bw / 2, y, bw, bh, () => { juegoElegido = clave; });
+    const y = yT + 56 * s + i * (bh + hueco);
+    if (clave === "mentiroso" && !mentirosoDesbloqueado())   // bloqueado: se ve, pero no se puede pulsar
+      boton(`???  —  Descubre los 3 finales para desbloquearlo (${Object.keys(stats.finales).length}/3)`, W / 2 - bw / 2, y, bw, bh, null, false);
+    else boton(`${j.nombre}  —  ${j.desc}`, W / 2 - bw / 2, y, bw, bh, () => { juegoElegido = clave; });
   });
-  if (derrotasVaquero > 0) texto(`Partidas que le has ganado: ${derrotasVaquero}`, W / 2, H - 22 * s, 14 * s, "#8a7a60");
+  if (derrotasVaquero > 0) texto(`Partidas que le has ganado: ${derrotasVaquero}`, W / 2, H - 12 * s, 13 * s, "#8a7a60");
 }
 
 function dibujarDecisionPuerta() {
@@ -1700,33 +2235,125 @@ function dibujarMenu() {
   g.addColorStop(0, "rgba(0,0,0,0.55)"); g.addColorStop(0.45, "rgba(0,0,0,0.35)"); g.addColorStop(1, "rgba(0,0,0,0.9)");
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   ctx.shadowColor = "#000"; ctx.shadowBlur = 12 * s;
-  texto("LA MESA DEL VAQUERO", W / 2, H * 0.12, 52 * s, "#e8d3a0");
+  texto("EL ÚLTIMO TRAGO", W / 2, H * 0.12, 56 * s, "#e8d3a0");
   ctx.shadowBlur = 0;
-  texto("Un juego de Eloy Studios", W / 2, H * 0.12 + 42 * s, 16 * s, "#a08a60", "center", false);
-  const yb = H * 0.62;
+  texto("Un juego de Eloy Studios", W / 2, H * 0.12 + 44 * s, 16 * s, "#a08a60", "center", false);
+  const yb = H * 0.6;
   boton("JUGAR", W / 2 - 110 * s, yb, 220 * s, 56 * s, empezarJuego);
-  boton("La leyenda", W / 2 - 110 * s, yb + 66 * s, 220 * s, 40 * s, () => { verLeyenda = true; });
+  // Fila de botones pequenos: leyenda, diario, logros, opciones y creditos
+  const fila = [["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; }],
+                ["Opciones", () => { panel = "opciones"; }], ["Créditos", () => cambiarEscena("creditos")]];
+  const bw = 118 * s, hueco = 10 * s, x0 = W / 2 - (fila.length * bw + (fila.length - 1) * hueco) / 2;
+  fila.forEach(([t, f], i) => boton(t, x0 + i * (bw + hueco), yb + 68 * s, bw, 36 * s, f));
   // Tu progreso
   const nFinales = Object.keys(stats.finales).length;
   const lineas = [];
   if (stats.ganadas + stats.perdidas > 0) lineas.push(`Partidas: ${stats.ganadas} ganadas · ${stats.perdidas} perdidas`);
-  if (nFinales > 0) lineas.push(`Finales descubiertos: ${nFinales} / 3`);
-  if (secretosVistos > 0) lineas.push(`Secretos del vaquero: ${secretosVistos} / ${FRASES.secretos.length}`);
+  if (nFinales > 0) lineas.push(`Finales descubiertos: ${nFinales} / 3` + (nFinales >= 3 ? " · ¡El Mentiroso desbloqueado!" : ""));
+  const nLogros = Object.keys(stats.logros).length;
+  if (nLogros > 0) lineas.push(`Logros: ${nLogros} / ${LOGROS.length}`);
   lineas.forEach((l, i) => texto(l, W / 2, yb + 128 * s + i * 20 * s, 14 * s, "#c9ad78", "center", false));
   texto("Todo con el ratón · Clic, Espacio o Enter: pasar texto · M: sonido · F: pantalla completa · Esc: salir de la mesa", W / 2, H - 20 * s, 13 * s, "#8a7a60", "center", false);
-  if (verLeyenda) dibujarLeyenda();
+  if (panel === "leyenda") dibujarLeyenda();
+  if (panel === "diario") dibujarDiario();
+  if (panel === "logros") dibujarLogros();
+  if (panel === "opciones") dibujarOpciones();
+}
+
+// Hoja de papel viejo para las ventanas del menu. Devuelve donde empieza a escribir.
+function hojaPapel(titulo, alClicFuera = true) {
+  zonas = zonas.filter((z) => z.siempre);   // mientras esta abierta, los botones del menu no se pueden pulsar
+  ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(0, 0, W, H);
+  const ancho = Math.min(W * 0.9, 720 * s), alto = Math.min(H * 0.92, 620 * s);
+  const x = W / 2 - ancho / 2, y = H / 2 - alto / 2;
+  if (alClicFuera) zonas.push({ x: 0, y: 0, w: W, h: H, accion: () => { panel = null; } });
+  ctx.fillStyle = "#d8c49a";
+  ctx.beginPath(); ctx.roundRect(x, y, ancho, alto, 6 * s); ctx.fill();
+  ctx.strokeStyle = "#7a5a30"; ctx.lineWidth = 3 * s; ctx.stroke();
+  texto(titulo, W / 2, y + 34 * s, 24 * s, "#3a2410");
+  return { x, y, ancho, alto };
+}
+
+// Diario: los secretos que ya te ha contado el vaquero
+function dibujarDiario() {
+  const h = hojaPapel("DIARIO DE SECRETOS");
+  let yy = h.y + 70 * s;
+  const tam = 14 * s;
+  FRASES.secretos.forEach((sec, i) => {
+    const t = i < secretosVistos ? `${i + 1}. «${sec}»` : `${i + 1}. ???`;
+    const n = textoLargo(t, h.x + 26 * s, yy, h.ancho - 52 * s, tam, i < secretosVistos ? "#2b1d10" : "#8a7050");
+    yy += n * tam * 1.3 + 6 * s;
+  });
+  texto("Cada vez que el vaquero te gana una mano, te cuenta un secreto. · Clic para cerrar", W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false);
+}
+
+// Logros: conseguidos (con marca) y por conseguir
+function dibujarLogros() {
+  const h = hojaPapel("LOGROS");
+  LOGROS.forEach((l, i) => {
+    const yy = h.y + 78 * s + i * 54 * s;
+    const ok = !!stats.logros[l.id];
+    // Casilla con una marca si esta conseguido
+    ctx.strokeStyle = "#3a2410"; ctx.lineWidth = 2 * s;
+    ctx.strokeRect(h.x + 26 * s, yy - 11 * s, 22 * s, 22 * s);
+    if (ok) { ctx.strokeStyle = "#2f5d34"; ctx.lineWidth = 3 * s; ctx.beginPath(); ctx.moveTo(h.x + 30 * s, yy); ctx.lineTo(h.x + 36 * s, yy + 7 * s); ctx.lineTo(h.x + 46 * s, yy - 9 * s); ctx.stroke(); }
+    texto(l.nombre, h.x + 62 * s, yy - 7 * s, 17 * s, ok ? "#2b1d10" : "#7a6545", "left");
+    texto(l.desc + (l.dorso ? `  (premio: dorso ${DORSOS[l.dorso].nombre.toLowerCase()})` : ""), h.x + 62 * s, yy + 12 * s, 13 * s, "#5a4530", "left", false);
+  });
+  texto("Clic para cerrar", W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false);
+}
+
+// Opciones: volumen, velocidad del texto, temblor de pantalla y dorso de las cartas
+function dibujarOpciones() {
+  const h = hojaPapel("OPCIONES", false);
+  const o = stats.opciones;
+  const fila = (i, etiqueta, valor, menos, mas) => {
+    const yy = h.y + 90 * s + i * 62 * s;
+    texto(etiqueta, h.x + 40 * s, yy, 18 * s, "#2b1d10", "left");
+    boton("<", h.x + h.ancho * 0.5, yy - 17 * s, 40 * s, 34 * s, () => { menos(); guardarStats(); });
+    texto(valor, h.x + h.ancho * 0.5 + 120 * s, yy, 17 * s, "#3a2410");
+    boton(">", h.x + h.ancho * 0.5 + 200 * s, yy - 17 * s, 40 * s, 34 * s, () => { mas(); guardarStats(); });
+  };
+  fila(0, "Volumen", `${Math.round(o.volumen * 100)}%`, () => { o.volumen = Math.max(0, +(o.volumen - 0.1).toFixed(1)); }, () => { o.volumen = Math.min(1, +(o.volumen + 0.1).toFixed(1)); });
+  const velocidades = [0.5, 1, 2], nombresVel = ["Lenta", "Normal", "Rápida"];
+  const iv = Math.max(0, velocidades.indexOf(o.texto));
+  fila(1, "Velocidad del texto", nombresVel[iv], () => { o.texto = velocidades[Math.max(0, iv - 1)]; }, () => { o.texto = velocidades[Math.min(2, iv + 1)]; });
+  fila(2, "Temblor de pantalla", o.temblor ? "Sí" : "No", () => { o.temblor = !o.temblor; }, () => { o.temblor = !o.temblor; });
+  // Dorso: solo los desbloqueados
+  const libres = Object.keys(DORSOS).filter((k) => !DORSOS[k].logro || stats.logros[DORSOS[k].logro]);
+  const id = Math.max(0, libres.indexOf(o.dorso));
+  fila(3, "Dorso de las cartas", DORSOS[libres[id]].nombre, () => { o.dorso = libres[(id - 1 + libres.length) % libres.length]; }, () => { o.dorso = libres[(id + 1) % libres.length]; });
+  carta(null, h.x + h.ancho * 0.5 + 260 * s, h.y + 90 * s + 3 * 62 * s - 30 * s, 42 * s, 60 * s, false);   // muestra del dorso
+  texto(`Dorsos desbloqueados: ${libres.length} / ${Object.keys(DORSOS).length} (se ganan con logros)`, W / 2, h.y + 90 * s + 4 * 62 * s, 13 * s, "#5a4530", "center", false);
+  boton("Listo", W / 2 - 70 * s, h.y + h.alto - 64 * s, 140 * s, 42 * s, () => { panel = null; });
+}
+
+// Creditos: el texto sube despacio, como en el cine
+const CREDITOS = [
+  ["EL ÚLTIMO TRAGO", 40], ["", 20],
+  ["Un juego de Eloy Studios", 22], ["", 30],
+  ["Idea, historia y diseño", 16], ["Eloy", 24], ["", 20],
+  ["Programación", 16], ["Eloy y Claude", 24], ["", 20],
+  ["Jeremías Cuervo", 16], ["como él mismo", 24], ["", 20],
+  ["Pruebas", 16], ["Los amigos que se sentaron en la silla", 22], ["", 40],
+  ["Gracias por jugar.", 26], ["", 20],
+  ["...Vuelve pronto, forastero.", 20],
+];
+function dibujarCreditos() {
+  ctx.fillStyle = "#050403"; ctx.fillRect(0, 0, W, H);
+  let y = H + 20 * s - tiempoEscena * 45 * s;
+  for (const [t, tam] of CREDITOS) {
+    texto(t, W / 2, y, tam * s, tam >= 24 ? "#e8d3a0" : "#a08a60", "center", tam >= 24);
+    y += tam * s * 1.6;
+  }
+  if (y < -20 * s) volverAlMenu();   // cuando ha subido todo, vuelve al menu
+  texto("clic para volver al menú", W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
+  zonas.push({ x: 0, y: 0, w: W, h: H, accion: volverAlMenu });
 }
 
 // Pagina de papel viejo con la historia del vaquero
 function dibujarLeyenda() {
-  zonas = zonas.filter((z) => z.siempre);   // mientras se lee, los botones del menu no se pueden pulsar
-  ctx.fillStyle = "rgba(0,0,0,0.75)"; ctx.fillRect(0, 0, W, H);
-  const ancho = Math.min(W * 0.86, 720 * s), alto = Math.min(H * 0.9, 600 * s);
-  const x = W / 2 - ancho / 2, y = H / 2 - alto / 2;
-  ctx.fillStyle = "#d8c49a";
-  ctx.beginPath(); ctx.roundRect(x, y, ancho, alto, 6 * s); ctx.fill();
-  ctx.strokeStyle = "#7a5a30"; ctx.lineWidth = 3 * s; ctx.stroke();
-  texto("LA LEYENDA DE JEREMÍAS CUERVO", W / 2, y + 36 * s, 24 * s, "#3a2410");
+  const { x, y, ancho, alto } = hojaPapel("LA LEYENDA DE JEREMÍAS CUERVO");
   let yy = y + 80 * s;
   const tam = 17 * s;
   for (const parrafo of LEYENDA) {
@@ -1734,12 +2361,32 @@ function dibujarLeyenda() {
     yy += n * tam * 1.3 + 14 * s;
   }
   texto("Haz clic para cerrar", W / 2, y + alto - 22 * s, 14 * s, "#6a5030", "center", false);
-  zonas.push({ x: 0, y: 0, w: W, h: H, accion: () => { verLeyenda = false; } });
 }
 
 // Animacion de despertar: ojos que se abren, parpadeo y vista borrosa que se aclara
+// Primero, en negro, aparece un texto letra a letra (como una maquina de escribir)
+const TEXTO_INTRO = ["Polvo Seco, 1887.", "Te quedaste dormido en el saloon equivocado."];
+const INTRO_TEXTO = 4;   // segundos que dura la parte del texto
+let letrasIntro = 0;
 function dibujarIntro() {
-  const t = tiempoEscena;
+  if (tiempoEscena < INTRO_TEXTO) {
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const alfa = Math.min(1, (INTRO_TEXTO - tiempoEscena) / 0.5);   // se apaga al final
+    ctx.globalAlpha = alfa;
+    let total = 0;
+    TEXTO_INTRO.forEach((linea, i) => {
+      const empieza = 0.3 + i * 1.3;   // la segunda linea empieza un poco despues
+      const n = entre(Math.floor((tiempoEscena - empieza) * 22), 0, linea.length);
+      total += n;
+      texto(linea.slice(0, n), W / 2, H * 0.45 + i * 40 * s, (i === 0 ? 30 : 20) * s, i === 0 ? "#e8d3a0" : "#a08a60", "center", i === 0);
+    });
+    ctx.globalAlpha = 1;
+    if (total > letrasIntro) sonido("tecla");   // clic de maquina de escribir
+    letrasIntro = total;
+    texto("clic para saltar", W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
+    return;
+  }
+  const t = tiempoEscena - INTRO_TEXTO;
   let abierto;   // 0 = ojos cerrados, 1 = abiertos
   if (t < 1.4) abierto = 0;
   else if (t < 2.1) abierto = (t - 1.4) / 0.7 * 0.35;
@@ -1775,7 +2422,10 @@ function dibujarFin() {
     texto("Cierras los ojos... y vuelves a despertar en la misma silla.", W / 2, H * 0.35 + 60 * s, 20 * s, "#888", "center", false);
   }
   ctx.globalAlpha = 1;
-  if (tiempoEscena > 1.5) boton("Volver al menú", W / 2 - 110 * s, H * 0.6, 220 * s, 50 * s, volverAlMenu);
+  if (tiempoEscena > 1.5) {
+    boton("Volver al menú", W / 2 - 230 * s, H * 0.6, 220 * s, 50 * s, volverAlMenu);
+    boton("Ver créditos", W / 2 + 10 * s, H * 0.6, 220 * s, 50 * s, () => cambiarEscena("creditos"));
+  }
 }
 
 // Final malo: el vaquero coge el arma, la carga, te apunta y... ¡BANG!
@@ -1853,6 +2503,26 @@ function dibujarBotonPantallaCompleta() {
   zonas.push({ x, y, w: tam, h: tam, accion: cambiarPantallaCompleta, siempre: true });
 }
 
+// Cartelito dorado que baja por arriba cuando consigues un logro
+function dibujarAvisoLogro() {
+  const avisoLogro = avisosLogro[0];
+  if (avisoLogro.t === null) { avisoLogro.t = tiempoTotal; sonido("logro"); }   // empieza a salir ahora
+  const t = tiempoTotal - avisoLogro.t;
+  if (t > 3.5) { avisosLogro.shift(); return; }
+  const k = Math.min(1, t / 0.3, (3.5 - t) / 0.4);
+  const ancho = 400 * s, alto = avisoLogro.extra ? 62 * s : 44 * s, x = W / 2 - ancho / 2, y = -alto + (alto + 14 * s) * k;
+  ctx.fillStyle = "rgba(20,14,6,0.95)";
+  ctx.beginPath(); ctx.roundRect(x, y, ancho, alto, 8 * s); ctx.fill();
+  ctx.strokeStyle = "#e0b040"; ctx.lineWidth = 2 * s; ctx.stroke();
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillStyle = "#e0b040"; ctx.font = `bold ${17 * s}px Georgia, serif`;
+  ctx.fillText("LOGRO: " + avisoLogro.nombre, W / 2, y + 22 * s);
+  if (avisoLogro.extra) {
+    ctx.fillStyle = "#d8cfb8"; ctx.font = `${13 * s}px Georgia, serif`;
+    ctx.fillText(avisoLogro.extra, W / 2, y + 44 * s);
+  }
+}
+
 function dibujar() {
   zonas = [];
   if (escena === "menu") dibujarMenu();
@@ -1860,11 +2530,12 @@ function dibujar() {
   else if (escena === "muerte") dibujarMuerte();
   else if (escena === "salida") dibujarSalida();
   else if (escena === "fin") dibujarFin();
+  else if (escena === "creditos") dibujarCreditos();
   else if (escena === "mesa") {
     // Temblor de pantalla durante 0.4 s cuando alguien pierde una vida
     const tGolpe = golpe ? tiempoTotal - golpe.t : 99;
     ctx.save();
-    if (tGolpe < 0.4) { const f = (1 - tGolpe / 0.4) * 12 * s; ctx.translate((Math.random() - 0.5) * f, (Math.random() - 0.5) * f); }
+    if (tGolpe < 0.4 && stats.opciones.temblor) { const f = (1 - tGolpe / 0.4) * 12 * s; ctx.translate((Math.random() - 0.5) * f, (Math.random() - 0.5) * f); }
     ayuda = null;
     dibujarHabitacion();
     if (partida) dibujarPartida();
@@ -1881,6 +2552,7 @@ function dibujar() {
     ctx.fillStyle = `rgba(0,0,0,${1 - tiempoEscena / 0.6})`; ctx.fillRect(0, 0, W, H);
   }
   if (escena !== "muerte") { dibujarBotonSonido(); dibujarBotonPantallaCompleta(); }
+  if (avisosLogro.length) dibujarAvisoLogro();
   // Manita al pasar por encima de algo clicable
   const sobreAlgo = zonas.some((z) => z.w < W && raton.x > z.x && raton.x < z.x + z.w && raton.y > z.y && raton.y < z.y + z.h);
   canvas.style.cursor = sobreAlgo ? "pointer" : "default";

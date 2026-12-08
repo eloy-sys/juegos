@@ -5,19 +5,74 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Eloy Studios — Juegos</title>
 <style>
-  body { margin: 0; min-height: 100vh; background: #0b0806; color: #f3e3c0; font-family: Georgia, serif;
-         display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-  h1 { color: #e8d3a0; letter-spacing: 2px; }
-  a.juego { display: block; margin: 14px; padding: 18px 30px; border: 2px solid #d9b26a; border-radius: 10px;
-            background: #5c3b1e; color: #f3e3c0; text-decoration: none; font-size: 20px; }
-  a.juego:hover { background: #8a5a2b; }
-  p { color: #8a7a60; }
+  body { margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 30%, #2a1c10, #0b0806 70%);
+         color: #f3e3c0; font-family: Georgia, serif; display: flex; flex-direction: column; align-items: center;
+         justify-content: center; text-align: center; padding: 30px 12px; box-sizing: border-box; }
+  h1 { color: #e8d3a0; letter-spacing: 6px; font-size: 44px; margin: 0; text-shadow: 0 3px 10px #000; }
+  .sub { color: #a08a60; margin: 6px 0 30px; font-style: italic; }
+  .juegos { display: flex; flex-wrap: wrap; gap: 26px; justify-content: center; }
+  a.juego { width: 280px; border: 2px solid #d9b26a; border-radius: 14px; background: #3a2412; color: #f3e3c0;
+            text-decoration: none; overflow: hidden; transition: transform 0.15s, box-shadow 0.15s; }
+  a.juego:hover { transform: translateY(-6px); box-shadow: 0 10px 26px rgba(0,0,0,0.7); background: #5c3b1e; }
+  a.juego svg { display: block; width: 100%; height: 180px; }
+  .nombre { font-size: 22px; font-weight: bold; margin: 14px 0 4px; }
+  .desc { font-size: 15px; color: #c9ad78; margin: 0 16px 18px; }
+  .pie { color: #8a7a60; margin-top: 30px; font-size: 14px; }
 </style>
 </head>
 <body>
   <h1>ELOY STUDIOS</h1>
-  <a class="juego" href="esquiva-el-bacon/">🥓 Esquiva el Bacon</a>
-  <a class="juego" href="la-mesa-del-vaquero/">🤠 La Mesa del Vaquero</a>
-  <p>Mejor en ordenador, con teclado y ratón.</p>
+  <p class="sub">Juegos hechos a mano, desde cero</p>
+  <div class="juegos">
+
+    <a class="juego" href="esquiva-el-bacon/">
+      <!-- Dibujo: tiras de bacon cayendo y un personaje esquivando -->
+      <svg viewBox="0 0 280 180" aria-hidden="true">
+        <rect width="280" height="180" fill="#1d2a3a"/>
+        <rect y="150" width="280" height="30" fill="#2f4a2a"/>
+        <g transform="rotate(-20 70 50)">
+          <rect x="40" y="40" width="64" height="18" rx="6" fill="#b5462e"/>
+          <path d="M44 46 Q58 40 72 46 T100 46" stroke="#f0c9a8" stroke-width="4" fill="none"/>
+        </g>
+        <g transform="rotate(15 200 70)">
+          <rect x="170" y="60" width="64" height="18" rx="6" fill="#b5462e"/>
+          <path d="M174 66 Q188 60 202 66 T230 66" stroke="#f0c9a8" stroke-width="4" fill="none"/>
+        </g>
+        <g transform="rotate(-8 130 20)">
+          <rect x="105" y="8" width="54" height="16" rx="6" fill="#b5462e"/>
+          <path d="M109 14 Q121 8 133 14 T155 14" stroke="#f0c9a8" stroke-width="4" fill="none"/>
+        </g>
+        <circle cx="140" cy="112" r="12" fill="#f3e3c0"/>
+        <rect x="128" y="124" width="24" height="26" rx="6" fill="#3a7bd5"/>
+        <circle cx="136" cy="110" r="2" fill="#222"/><circle cx="145" cy="110" r="2" fill="#222"/>
+      </svg>
+      <div class="nombre">Esquiva el Bacon</div>
+      <p class="desc">Que no te caiga ni una tira. ¿Cuántos niveles aguantas?</p>
+    </a>
+
+    <a class="juego" href="la-mesa-del-vaquero/">
+      <!-- Dibujo: el vaquero en la oscuridad, con sombrero, paja y cartas -->
+      <svg viewBox="0 0 280 180" aria-hidden="true">
+        <rect width="280" height="180" fill="#0c0805"/>
+        <circle cx="140" cy="60" r="90" fill="#3a2614" opacity="0.6"/>
+        <path d="M124 0 L156 0 L150 14 L130 14 Z" fill="#2c2c2c"/>
+        <circle cx="140" cy="18" r="5" fill="#ffe6a0"/>
+        <path d="M110 160 L118 96 L162 96 L170 160 Z" fill="#2b1f17"/>
+        <circle cx="140" cy="82" r="18" fill="#14100c" stroke="#d9d2c3" stroke-width="3"/>
+        <circle cx="133" cy="80" r="2.4" fill="#e8e0c8"/><circle cx="147" cy="80" r="2.4" fill="#e8e0c8"/>
+        <line x1="143" y1="90" x2="166" y2="84" stroke="#d8b84a" stroke-width="2.5"/>
+        <path d="M122 66 L124 42 Q132 36 140 43 Q148 36 156 42 L158 66 Z" fill="#4a2f1a"/>
+        <path d="M100 60 Q114 70 140 70 Q166 70 180 60 Q166 64 140 64 Q114 64 100 60 Z" fill="#553620"/>
+        <path d="M0 140 L280 140 L280 180 L0 180 Z" fill="#174026"/>
+        <rect x="96" y="128" width="26" height="36" rx="3" fill="#6e1f1f" stroke="#c9a24a" stroke-width="2"/>
+        <rect x="158" y="128" width="26" height="36" rx="3" fill="#f2ead6" stroke="#8b7355" stroke-width="2"/>
+        <text x="171" y="152" font-size="16" font-family="Georgia" fill="#b3191c" text-anchor="middle">A♥</text>
+      </svg>
+      <div class="nombre">El Último Trago</div>
+      <p class="desc">Un vaquero, una mesa y cuatro juegos de cartas. Gánale... si puedes.</p>
+    </a>
+
+  </div>
+  <p class="pie">Mejor en ordenador, con teclado y ratón.</p>
 </body>
 </html>
