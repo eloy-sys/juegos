@@ -43,6 +43,14 @@ function limpiarParaVoz(t) {
   return String(t).replace(/\([^)]*\)/g, "").replace(/[«»"“”*_♥♦♣♠★]/g, "").replace(/\.{3,}|…/g, ", ").trim();
 }
 
+// Retoques para que la voz del navegador no lea raro: "Je" lo deletreaba ("jota e"),
+// las PALABRAS EN MAYUSCULAS tambien, y las comas sueltas hacian pausas extranas.
+function pronunciar(t) {
+  return t.replace(/[A-ZÁÉÍÓÚÑ]{2,}/g, (w) => w.toLowerCase())
+    .replace(/(^|[^a-záéíóúñ])([Jj])e(?![a-záéíóúñ])/g, (m, a, j) => `${a}${j}é`)
+    .replace(/^[\s,]+/, "").replace(/(\s*,\s*)+/g, ", ").replace(/,\s*([.?!])/g, "$1").replace(/\s{2,}/g, " ").trim();
+}
+
 // ---------- GRABACIONES DE VERDAD (hechas con ElevenLabs) ----------
 // Cada frase grabada es un archivo audio/voces/<clave>.mp3. La clave sale del personaje y del TEXTO:
 // si cambias una frase, su clave cambia y vuelve a sonar la voz del navegador hasta que la grabes otra vez.
@@ -71,7 +79,7 @@ function decirEnVoz(frase) {
     return;
   }
   if (!hayVoz || stats.opciones.voces === "grabadas") return;   // "Solo grabadas": las demas, en silencio
-  const u = new SpeechSynthesisUtterance(t);
+  const u = new SpeechSynthesisUtterance(pronunciar(t));
   const p = vozPersonaje();
   if (p.voz) u.voice = p.voz;
   u.lang = p.voz ? p.voz.lang : "es-ES";
