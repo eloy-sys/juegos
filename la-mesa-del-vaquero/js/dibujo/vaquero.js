@@ -112,6 +112,8 @@ function dibujarSillaDeEspaldas(cx) {
   ctx.beginPath(); ctx.arc(cx - 57 * s, yT - 200 * s, 8 * s, 0, Math.PI * 2); ctx.arc(cx + 57 * s, yT - 200 * s, 8 * s, 0, Math.PI * 2); ctx.fill();
 }
 
+// La pipa: 0 = en la boca, 1 = en la mano, apoyada en la mesa. Cuando habla, se la saca de la boca.
+let pipaFuera = 0, pipaUltimaVez = 0;
 function dibujarVaqueroDeFrente(pres) {
   const ropa = ropaActual();   // colores de su ropa (el Baul) o del rival de esta noche
   const h = humor();
@@ -130,7 +132,20 @@ function dibujarVaqueroDeFrente(pres) {
   const encorvado = suplica ? 10 * s : dormido ? 9 * s : 0;   // un poco encorvado cuando suplica (o cuando se duerme)
   const hombro = { x: cx, y: yT - 120 * s + encorvado };
   const m = posManos(cx, yT);   // donde estan sus manos ahora (se mueven al beber, barajar...)
-  const manoD = escena === "muerte" ? manoDerechaFinal(cx, yT) : m.d;
+  let manoD = escena === "muerte" ? manoDerechaFinal(cx, yT) : m.d;
+  // Cuando habla (o va a hablar) se saca la pipa: la mano sube a la boca, coge la pipa y la baja a la mesa
+  const conPipa = ropa.paja !== false && escena !== "muerte";
+  const charla = conPipa && (vozHablando() || !!dialogo);
+  const dtPipa = entre(tiempoTotal - pipaUltimaVez, 0, 0.1); pipaUltimaVez = tiempoTotal;
+  pipaFuera = entre(pipaFuera + (charla ? 1 : -1) * dtPipa / 0.9, 0, 1);
+  const reposoD = { x: cx + 85 * s, y: yT + 6 * s };
+  const manoLibre = Math.abs(manoD.x - reposoD.x) < 0.5 && Math.abs(manoD.y - reposoD.y) < 0.5;   // no esta bebiendo, barajando...
+  const bocaPipa = { x: cx + 16 * s, y: yT - 165 * s + 14 * s };
+  if (conPipa && manoLibre && pipaFuera > 0) {
+    const f = pipaFuera < 0.5 ? suave(pipaFuera / 0.5) : suave((pipaFuera - 0.5) / 0.5);
+    const A = pipaFuera < 0.5 ? reposoD : bocaPipa, B = pipaFuera < 0.5 ? bocaPipa : reposoD;
+    manoD = { x: mezcla(A.x, B.x, f), y: mezcla(A.y, B.y, f) };
+  }
   const manoI = m.i;
   const codoI = { x: mezcla(hombro.x, manoI.x, 0.5) - 25 * s, y: mezcla(hombro.y, manoI.y, 0.5) + 10 * s };
   const codoD = { x: mezcla(hombro.x, manoD.x, 0.5) + 25 * s, y: mezcla(hombro.y, manoD.y, 0.5) + 10 * s };
@@ -238,7 +253,14 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.stroke();
   // La pipa en la boca (antes era una paja). Se mueve un poco; nervioso, muy rapido y echa mas humo
   const mordida = Math.sin(tiempoTotal * (loco ? 9 : tic === "nervioso" ? 16 : 2.5)) * 2 * s;
-  if (ropa.paja !== false) dibujarPipa(cx, hy, mordida);
+  if (conPipa) {
+    if (pipaFuera < 0.5 || !manoLibre) dibujarPipa(cx, hy, mordida);
+    else {   // la pipa va en la mano (se mueve con ella)
+      ctx.save(); ctx.translate(manoD.x - bocaPipa.x - 10 * s, manoD.y - bocaPipa.y - 16 * s * suave((pipaFuera - 0.5) / 0.5));   // un poco por encima del borde de la mesa, para que se vea
+      dibujarPipa(cx, hy, 0);
+      ctx.restore();
+    }
+  }
   if (!rivalActual()) dibujarZetas(cx, hy);   // dormido: Z z Z
 
   // Sombrero vaquero: copa con la parte de arriba hundida y ala que sube por los lados

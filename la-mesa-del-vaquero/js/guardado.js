@@ -15,6 +15,39 @@ function guardarPartida() {
   } catch (e) {}
 }
 
+// ---------- QUE NADA SE PIERDA ----------
+// 1) Le pedimos al navegador que no borre nuestros datos aunque le falte espacio (sobre todo en movil y tablet)
+let almacenPedido = false;
+function pedirAlmacenFijo() {
+  if (almacenPedido) return; almacenPedido = true;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+}
+addEventListener("pointerdown", pedirAlmacenFijo, { once: true });
+// 2) Cada pocos segundos, si tu progreso ha cambiado, se guarda (por si algo se nos olvido guardar)
+let ultimoGuardado = "", relojGuardado = 0;
+function autoguardar(dt) {
+  relojGuardado += dt;
+  if (relojGuardado < 4 || trailer) return;
+  relojGuardado = 0;
+  try { const j = JSON.stringify(stats); if (j !== ultimoGuardado) { ultimoGuardado = j; guardarStats(); } } catch (e) {}
+}
+// 3) Al cerrar la pestana, cambiar de app o apagar la pantalla: se guarda todo en ese momento
+function guardarAlSalir() { if (borrandoTodo) return; guardarStats(); guardarSecretos(); if (escena === "mesa") guardarPartida(); }
+addEventListener("pagehide", guardarAlSalir);
+document.addEventListener("visibilitychange", () => { if (document.hidden) guardarAlSalir(); });
+
+// Borrar TODO lo de este dispositivo (Opciones → Borrar progreso). Las opciones (volumen, movil/ordenador...) se quedan.
+let tocadoBorrarTodo = -99, borrandoTodo = false;
+function borrarTodoElProgreso() {
+  const opciones = stats.opciones;
+  borrandoTodo = true;   // que nada vuelva a guardar lo viejo antes de recargar
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith("vaquero_")) localStorage.removeItem(k);
+    localStorage.setItem("vaquero_stats", JSON.stringify({ opciones }));
+  } catch (e) {}
+  location.reload();   // empezar de cero, como el primer dia
+}
+
 function borrarPartidaGuardada() {
   if (trailer) return;   // el trailer no toca tu partida guardada
   try { localStorage.removeItem(CLAVE_GUARDADO); } catch (e) {}

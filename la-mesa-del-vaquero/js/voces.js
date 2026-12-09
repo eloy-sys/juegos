@@ -40,17 +40,11 @@ function crearCadenaVoz() {
     const entrada = audio.createGain();
     const filtro = audio.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 5200;   // habitacion vieja
     const graves = audio.createBiquadFilter(); graves.type = "highpass"; graves.frequency.value = 90;
-    // Eco: un "impulso" de ruido que se apaga en 1,1 s (asi suena una sala de madera pequena)
-    const eco = audio.createConvolver();
-    const n = Math.floor(audio.sampleRate * 1.1), buf = audio.createBuffer(2, n, audio.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
-    eco.buffer = buf;
+    // (v0.20: sin eco. La voz va limpia, como si Jeremias estuviera sentado delante de ti)
     const seco = audio.createGain(); seco.gain.value = 1;
-    const mojado = audio.createGain(); mojado.gain.value = 0.22;
-    const analizador = audio.createAnalyser(); analizador.fftSize = 512;
-    entrada.connect(graves); graves.connect(filtro);
-    filtro.connect(seco); filtro.connect(eco); eco.connect(mojado);
-    seco.connect(analizador); mojado.connect(audio.maestro); seco.connect(audio.maestro);
+    const analizador = audio.createAnalyser(); analizador.fftSize = 512;   // para mover la boca segun lo fuerte que habla
+    entrada.connect(graves); graves.connect(filtro); filtro.connect(seco);
+    seco.connect(analizador); seco.connect(audio.maestro);
     cadenaVoz = { entrada, analizador, datos: new Uint8Array(analizador.fftSize) };
   } catch (e) { cadenaVoz = null; }
   return cadenaVoz;

@@ -39,6 +39,7 @@ function actualizar(dt) {
   }
 
   actualizarVivo(dt);   // musica, sucesos, madrugada, final secreto (vivo.js)
+  autoguardar(dt);       // tu progreso se guarda solo cada pocos segundos (guardado.js)
   actualizarGestos(dt);  // impaciencia, sueno, chistes, respiracion (gestos.js)
   actualizarAmbiente(dt); // reloj de pared, espejo, tormenta (ambiente.js)
 

@@ -118,7 +118,13 @@ function dibujarOpciones() {
   fila(10, "Cumpleaños: día", o.cumpleDia ? String(o.cumpleDia) : "—", () => { o.cumpleDia = o.cumpleDia > 1 ? o.cumpleDia - 1 : 31; }, () => { o.cumpleDia = (o.cumpleDia || 0) % 31 + 1; });
   const mes = typeof o.cumpleMes === "number" ? o.cumpleMes : -1;
   fila(11, "Cumpleaños: mes", mes >= 0 ? MESES[mes] : "—", () => { o.cumpleMes = mes > 0 ? mes - 1 : 11; }, () => { o.cumpleMes = (mes + 1) % 12; });
-  boton("Listo", W / 2 - 70 * s, h.y + h.alto - 56 * s, 140 * s, 40 * s, () => { panel = null; });
+  boton("Listo", W / 2 - 145 * s, h.y + h.alto - 56 * s, 130 * s, 40 * s, () => { panel = null; });
+  // Borrar TODO el progreso de este dispositivo (hay que tocar dos veces, por si acaso)
+  const seguro = tiempoTotal - tocadoBorrarTodo < 5;
+  boton(seguro ? "¿Borrar TODO?" : "Borrar progreso", W / 2 + 5 * s, h.y + h.alto - 56 * s, 140 * s, 40 * s, () => {
+    if (seguro) borrarTodoElProgreso(); else tocadoBorrarTodo = tiempoTotal;
+  });
+  if (seguro) texto("Historia, logros, cromos, monedas, Baúl... todo. No se puede deshacer.", W / 2, h.y + h.alto - 66 * s, 12.5 * s, "#a01515", "center", true, h.ancho - 40 * s);
 }
 
 // Records: tus numeros, por juego y en total
