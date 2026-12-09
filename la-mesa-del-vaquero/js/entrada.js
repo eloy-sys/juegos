@@ -17,6 +17,7 @@ function puntoAyuda() {
 }
 function procesarClic(e) {
   iniciarAudio();
+  apuntarAccion();   // para saber si tardas en jugar (y despertar a Jeremias si se ha dormido)
   raton = { x: e.clientX, y: e.clientY };
   if (trailer) { pararTrailer(); return; }   // tocar durante el trailer lo para
   // Las zonas se miran primero (asi el boton de sonido funciona siempre)
@@ -41,6 +42,7 @@ function procesarClic(e) {
 }
 window.addEventListener("keydown", (e) => {
   iniciarAudio();
+  apuntarAccion();
   if (e.key === "m" || e.key === "M") { silencio = !silencio; if (silencio) callarVoces(); return; }
   if (e.key === "f" || e.key === "F") { cambiarPantallaCompleta(); return; }
   if (e.key === "Escape") {   // Esc en la mesa: pregunta si quieres volver al menu (Esc otra vez = no)

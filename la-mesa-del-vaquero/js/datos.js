@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.18
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.19
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -43,7 +43,7 @@ const FRASES = {
     "¿A qué quieres jugar?",
   ],
   derrota1: ["Vaya, vaya...", "Enhorabuena, forastero. Me has ganado limpiamente.", "Pero una partida no abre esa puerta. ¿Otra?"],
-  derrota2: ["¡¿Otra vez?!", "Nadie le gana dos veces al viejo de la paja. NADIE.", "Siéntate. Esta vez no habrá suerte que te salve.", "Elige."],
+  derrota2: ["¡¿Otra vez?!", "Nadie le gana dos veces al viejo de la pipa. NADIE.", "Siéntate. Esta vez no habrá suerte que te salve.", "Elige."],
   derrota3: [
     "No... no puede ser.",
     "Tres veces. Nadie me había ganado tres veces desde aquella noche de 1887.",
@@ -98,19 +98,20 @@ const JUEGOS = {
   poker:   { nombre: "Póker de 3",        desc: "Tres cartas, un cambio y una apuesta." },
   dados:   { nombre: "Dados del Cuervo",  desc: "Tira y suma... hasta que salga la calavera." },
   memoria: { nombre: "Memoria Maldita",   desc: "Encuentra parejas. No levantes las dos calaveras." },
+  tambor:  { nombre: "El Tambor",         desc: "Un revólver, balas de verdad y de fogueo. El juego secreto." },   // no sale en la lista: se abre en el saloon
 };
 // Los juegos del saloon (poker, dados y memoria) se desbloquean al ganarle una partida
 const JUEGOS_NUEVOS = ["poker", "dados", "memoria"];
-const juegoBloqueado = (clave) => (clave === "mentiroso" && !mentirosoDesbloqueado()) || (JUEGOS_NUEVOS.includes(clave) && stats.ganadas < 1);
+const juegoBloqueado = (clave) => clave === "tambor" || (clave === "mentiroso" && !mentirosoDesbloqueado()) || (JUEGOS_NUEVOS.includes(clave) && stats.ganadas < 1);
 // El Mentiroso solo aparece cuando has visto los 3 finales
 const mentirosoDesbloqueado = () => Object.keys(stats.finales).length >= 3;
 
 // La historia del vaquero (se lee desde el menu)
 const LEYENDA = [
   "Polvo Seco, 1887.",
-  "En el sótano del saloon El Último Trago se jugaba la partida más cara del Oeste. Jeremías Cuervo, al que llamaban el Viejo de la Paja, nunca perdía. Unos decían que hacía trampas. Él decía que las cartas le hablaban.",
+  "En el sótano del saloon El Último Trago se jugaba la partida más cara del Oeste. Jeremías Cuervo, al que llamaban el Viejo de la Pipa, nunca perdía. Unos decían que hacía trampas. Él decía que las cartas le hablaban.",
   "Una noche llegó un forastero sin nombre y le ganó tres veces seguidas. Jeremías le suplicó la revancha. El forastero aceptó... y volvió a ganar. Lo que pasó después nadie lo sabe. Esa noche se oyó un disparo, y la puerta del sótano no se volvió a abrir.",
-  "El saloon lleva más de cien años vacío. Pero hay quien dice que, si te quedas dormido en Polvo Seco, despiertas en una silla de madera, frente a una mesa verde. Y que al otro lado, un vaquero mordisquea una paja y te pregunta a qué quieres jugar.",
+  "El saloon lleva más de cien años vacío. Pero hay quien dice que, si te quedas dormido en Polvo Seco, despiertas en una silla de madera, frente a una mesa verde. Y que al otro lado, un vaquero fuma en pipa y te pregunta a qué quieres jugar.",
 ];
 
 const REGLAS = {
@@ -166,6 +167,12 @@ const REGLAS = {
     "Si levantas LAS DOS calaveras en el mismo turno, pierdes una vida.",
     "Jeremías tiene buena memoria... en Pesadilla, casi perfecta.",
   ],
+  tambor: [
+    "Un revólver con varias balas: unas DE VERDAD y otras DE FOGUEO (no hacen nada). Al empezar cada ronda ves cuántas hay de cada.",
+    "En tu turno apuntas a Jeremías o a ti. De verdad = quien recibe pierde una vida.",
+    "Si te apuntas a ti y es de fogueo, ¡vuelves a tirar! Si apuntas a Jeremías y es de fogueo, le toca a él.",
+    "Objetos (2 por ronda): LUPA (ves la siguiente bala), WHISKY (+1 vida), MONEDA (sacas la siguiente bala sin disparar).",
+  ],
   // (las explicaciones del vaquero la primera vez que juegas a cada juego estan en EXPLICACION, mas abajo)
   // Cosas que valen para todos los juegos
   extras: [
@@ -216,6 +223,12 @@ const EXPLICACION = {
     "Memoria Maldita. Doce cartas boca abajo. Cinco parejas... y dos calaveras.",
     "Levantas dos. Si son pareja, cobras y repites. Si no, me toca a mí.",
     "Y si levantas las dos calaveras a la vez, pierdes una vida. Yo no olvido dónde están. ¿Y tú?",
+  ],
+  tambor: [
+    "Lo has hecho todo, forastero. Te has ganado mi juego secreto: El Tambor.",
+    "Cargo el revólver con balas de verdad y de fogueo. Tú ves cuántas hay de cada, pero no en qué orden.",
+    "En tu turno, me apuntas a mí o te apuntas a ti. Si te apuntas y es de fogueo, vuelves a tirar.",
+    "Sin sangre, que esto es un juego. Pero duele igual.",
   ],
 };
 // Consejos que salen UNA sola vez, la primera vez que pasa algo (como un tutorial que no molesta)

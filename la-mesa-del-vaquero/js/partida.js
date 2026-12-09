@@ -43,6 +43,11 @@ function terminarIntro() {
   const saludo = saludoMemoria();   // si ya te conoce, te saluda distinto (y no repite toda la presentacion)
   const frases = saludo ? ["...", saludo, "Ya sabes cómo va esto. La puerta solo se abre si me ganas."] : FRASES.inicio.slice(0, -1);
   const elegir = () => decir(["¿A qué quieres jugar?"], () => { eligiendo = true; });
+  if (esCumple()) {   // tu cumpleanos (Opciones): te felicita y tienes logro
+    conseguirLogro("cumple");
+    decir(FRASES_CUMPLE, elegir);
+    return;
+  }
   // La mitad de las veces (y siempre la segunda visita) te hace una pregunta antes de jugar
   const preguntar = saludo && (memoria().visitas === 2 || Math.random() < 0.5);
   decir(frases, preguntar ? () => hacerPregunta(elegir) : elegir);
@@ -93,7 +98,7 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
   const ESPERA = 2.8;
   cartelMesa = opciones.cartel ? Object.assign({ t: tiempoTotal + 0.3 }, opciones.cartel)
     : historia
-    ? { t: tiempoTotal + 0.3, arriba: `NOCHE ${historia.noche + 1}`, nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: NOCHES[historia.noche].titulo }
+    ? { t: tiempoTotal + 0.3, arriba: historia.serie === 2 ? `LA FAMILIA · NOCHE ${historia.noche + 1}` : `NOCHE ${historia.noche + 1}`, nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: nocheActual().titulo }
     : { t: tiempoTotal + 0.3, arriba: revancha ? "LA REVANCHA" : "JEREMÍAS TE RETA A", nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: `Dificultad: ${DIFICULTADES[dif].nombre}` };
   despues(0.3, () => sonido("golpe"));
   // Reglas especiales (noches, modos extra): vidas, fichas, sin tienda, dos jugadores...
@@ -118,8 +123,11 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
     apuestaVida: false,  // ¿la mano de ahora es a todo o nada?
     vela: false,         // con la vela encendida no hay trampas
     trampa: null,        // trampa en marcha: { t }
+    tiempos: [],         // cuanto tardas en cada jugada (para decirte como juegas)
+    experto: !!opciones.experto || (!modo && !historia && !!stats.opciones.experto),   // modo experto: sin tienda y sin manias
   };
-  if (juego !== "maldita" && juego !== "dados") despues(ESPERA + DUR_MONEDA + 0.6, () => empezarAnim("barajar"));   // el vaquero baraja
+  if (partida.experto) partida.sinTienda = true;
+  if (!["maldita", "dados", "tambor"].includes(juego)) despues(ESPERA + DUR_MONEDA + 0.6, () => empezarAnim("barajar"));   // el vaquero baraja
   despues(ESPERA + DUR_MONEDA, () => sonido("moneda"));
   despues(ESPERA + DUR_MONEDA + 1.2, () => {
     if (!enJuego()) return;
@@ -154,6 +162,7 @@ function empezarMano() {
   if (p.juego === "poker") manoPoker();
   if (p.juego === "dados") manoDados();
   if (p.juego === "memoria") manoMemoria();
+  if (p.juego === "tambor") manoTambor();
 }
 
 function siguienteMano() {
@@ -186,7 +195,7 @@ function perderVida(quien, texto) {
   golpe = { t: tiempoTotal, quien };
   avisar(texto);
   if (quien === "j" && movil() && navigator.vibrate) navigator.vibrate([150, 80, 250]);   // el movil vibra (solo en Android)
-  if (quien === "j" && p.vidas.j > 0 && !p.dos) despues(3, () => darConsejo("vida"));
+  if (quien === "j" && p.vidas.j > 0 && !p.dos) { despues(3, () => darConsejo("vida")); consejoUtil(); }   // y un consejo que ayuda de verdad (gestos.js)
   if (p.vidas[quien] === 1) {   // ¡ultima vida! cartel dramatico y latido
     cartelMesa = p.dos
       ? { t: tiempoTotal + 1.2, arriba: nombreJugador(quien).toUpperCase(), nombre: "ÚLTIMA VIDA", abajo: "Una mano más y se acabó" }
@@ -236,6 +245,7 @@ function finPartida(ganador) {
   borrarPartidaGuardada();   // partida acabada: ya no hay nada que continuar
   esperas = [];
   verReglas = false;
+  if (partida && !partida.dos && !rivalActual()) estiloPendiente = comentarioEstilo();   // te dira como juegas (gestos.js)
   // Dos jugadores y "a tu medida" no cuentan para estadisticas ni logros
   if (modo && (modo.tipo === "dos" || modo.tipo === "medida")) { finModo(ganador); return; }
   if (partida) apuntarPartida(partida.juego, ganador === "j");   // estadisticas por juego y rachas
@@ -244,6 +254,8 @@ function finPartida(ganador) {
     if (!modo) derrotasVaquero++;   // en los modos extra no se enfada ni se abre la puerta
     stats.ganadas++; guardarStats();
     conseguirLogro("victoria");
+    if (partida && partida.experto) conseguirLogro("experto");
+    ganarCromoAlAzar();   // un cromo por cada victoria (modos.js)
     if (partida && partida.vidas.j === partida.vidasMax.j) conseguirLogro("intocable");
     if (dificultad === "pesadilla") conseguirLogro("pesadilla");
     if (historia) { finNoche("j"); return; }

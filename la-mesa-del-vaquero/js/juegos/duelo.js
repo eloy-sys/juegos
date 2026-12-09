@@ -25,7 +25,7 @@ function manoDuelo() {
   p.empieza = otro(abre);
   if (abre === "j") {
     p.fase = "elegir";   // eliges carta, luego apuestas
-    // TIC: si sus cartas son malas, se pone nervioso (se le nota en la paja). En Pesadilla no se le nota nada.
+    // TIC: si sus cartas son malas, se pone nervioso (se le nota en la pipa). En Pesadilla no se le nota nada.
     const mejor = Math.max(0, ...p.manos.v.filter((c) => c.tipo === "num").map((c) => c.valor));
     if (mejor <= 5 && dificultad !== "pesadilla") p.tic = "nervioso";
   }

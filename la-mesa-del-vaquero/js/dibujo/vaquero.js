@@ -3,9 +3,12 @@ let animVaquero = null;   // { tipo, t, dur }
 let relojAnim = 12;       // segundos hasta la proxima manía
 function empezarAnim(tipo) {
   if (escena !== "mesa") return;
-  const dur = { beber: 2.6, sombrero: 1.4, barajar: 1.3 }[tipo];
+  const dur = { beber: 2.6, sombrero: 1.4, barajar: 1.3, golpe: 1.0, dedos: 1.8, barbilla: 2.4, pipa: 2.2 }[tipo];
   animVaquero = { tipo, t: tiempoTotal, dur };
   if (tipo === "beber") despues(1.2, () => sonido("trago"));
+  if (tipo === "golpe") despues(0.48, impactoMesa);                                          // ¡PUM! en la mesa (gestos.js)
+  if (tipo === "dedos") for (let i = 0; i < 7; i++) despues(0.12 + i * 0.22, () => sonido("dedo"));   // tamborilea
+  if (tipo === "pipa") despues(1.5, () => { humoGrande = tiempoTotal; });                     // calada: nube de humo
   if (tipo === "barajar") for (let i = 0; i < 6; i++) despues(0.25 + i * 0.13, () => sonido("carta"));
 }
 // Donde estan sus manos (y la botella y el sombrero) en este momento
@@ -32,6 +35,22 @@ function posManos(cx, yT) {
     const ala = { x: cx + 42 * s, y: hy - 24 * s };
     r.d = k < 0.35 ? ir(reposoD, ala, tramo(0, 0.35)) : k < 0.7 ? ala : ir(ala, reposoD, tramo(0.7, 1));
     r.sombrero = k >= 0.35 && k < 0.7 ? Math.sin(tramo(0.35, 0.7) * Math.PI) * 7 * s : 0;
+  }
+  if (a.tipo === "golpe") {   // levanta la mano y la deja caer de golpe
+    const alto = { x: cx + 70 * s, y: yT - 80 * s }, mesa = { x: cx + 72 * s, y: yT + 4 * s };
+    if (k < 0.4) r.d = ir(reposoD, alto, tramo(0, 0.4));
+    else if (k < 0.48) { const f = tramo(0.4, 0.48); r.d = { x: mezcla(alto.x, mesa.x, f), y: mezcla(alto.y, mesa.y, f * f) }; }
+    else if (k < 0.75) r.d = mesa;
+    else r.d = ir(mesa, reposoD, tramo(0.75, 1));
+  }
+  if (a.tipo === "dedos") r.d = { x: reposoD.x - 10 * s, y: reposoD.y - Math.abs(Math.sin(k * Math.PI * 7)) * 6 * s };   // tamborilea
+  if (a.tipo === "barbilla") {   // se rasca la barbilla, pensando
+    const barb = { x: cx - 8 * s, y: hy + 26 * s };
+    r.i = k < 0.2 ? ir(reposoI, barb, tramo(0, 0.2)) : k < 0.8 ? { x: barb.x + Math.sin(k * 40) * 2 * s, y: barb.y } : ir(barb, reposoI, tramo(0.8, 1));
+  }
+  if (a.tipo === "pipa") {       // coge la pipa y le da una calada
+    const pip = { x: cx + 30 * s, y: hy + 20 * s };
+    r.d = k < 0.25 ? ir(reposoD, pip, tramo(0, 0.25)) : k < 0.75 ? pip : ir(pip, reposoD, tramo(0.75, 1));
   }
   if (a.tipo === "barajar") {
     const f = k < 0.15 ? tramo(0, 0.15) : k > 0.85 ? 1 - tramo(0.85, 1) : 1;
@@ -70,7 +89,7 @@ function dibujarVaquero() {
   ctx.restore();
 }
 
-// La silla vista por detras: tapa al vaquero. Solo asoma la copa de su sombrero... y un poco de paja.
+// La silla vista por detras: tapa al vaquero. Solo asoma la copa de su sombrero... y el humo de su pipa.
 function dibujarSillaDeEspaldas(cx) {
   const yT = mesaY();
   const by = yT - 187 * s;   // donde estaria el ala del sombrero
@@ -81,8 +100,7 @@ function dibujarSillaDeEspaldas(cx) {
   ctx.quadraticCurveTo(cx - 12 * s, by - 46 * s, cx, by - 36 * s);
   ctx.quadraticCurveTo(cx + 12 * s, by - 46 * s, cx + 25 * s, by - 38 * s);
   ctx.lineTo(cx + 27 * s, by); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = "#d8b84a"; ctx.lineWidth = 3 * s;   // la punta de la paja, por un lado
-  ctx.beginPath(); ctx.moveTo(cx + 62 * s, yT - 168 * s); ctx.lineTo(cx + 74 * s, yT - 172 * s); ctx.stroke();
+  dibujarHumo(cx + 58 * s, yT - 176 * s);   // el humo de la pipa asoma por un lado
   // Respaldo grande de madera, de espaldas (mas ancho y mas cerca que de frente)
   ctx.fillStyle = "#2c1b0d";
   ctx.beginPath(); ctx.roundRect(cx - 64 * s, yT - 205 * s, 128 * s, 215 * s, [24 * s, 24 * s, 0, 0]); ctx.fill();
@@ -100,14 +118,16 @@ function dibujarVaqueroDeFrente(pres) {
   const loco = h === "loco", enfadado = h === "enfadado", suplica = h === "suplica";
   const tiembla = (loco ? (Math.random() - 0.5) * 4 * s : suplica ? (Math.random() - 0.5) * 1.5 * s : 0) + temblorRival();   // el forastero de la Noche 6 tiembla de miedo
   const cx = W / 2 + tiembla;
-  const yT = mesaY() + Math.sin(tiempoTotal * 1.5) * 2 * s - (gestoActual() === "risa" ? Math.abs(Math.sin(tiempoTotal * 22)) * 3 * s : 0);   // respira (y bota si se rie)
+  // Respira (fuerte si esta nervioso), bota si se rie y da un respingo si se sorprende
+  const sust = gestoActual() === "sorpresa" ? Math.max(0, 1 - (tiempoTotal - gesto.t) / 0.5) : 0;
+  const yT = mesaY() + respiracion() - (gestoActual() === "risa" ? Math.abs(Math.sin(tiempoTotal * 22)) * 3 * s : 0) - sust * 9 * s;
   const hueso = "#d9d2c3";
   const hablando = vozHablando() || (dialogo && dialogo.letras < dialogo.frases[dialogo.i].length);
 
   // Silla de respaldo alto, con tablones (si se levanta, la silla se queda: la dibuja otrolado.js)
   if (!sinSillaRival) dibujarSillaVacia(cx);
 
-  const encorvado = suplica ? 10 * s : 0;   // un poco encorvado cuando suplica
+  const encorvado = suplica ? 10 * s : dormido ? 9 * s : 0;   // un poco encorvado cuando suplica (o cuando se duerme)
   const hombro = { x: cx, y: yT - 120 * s + encorvado };
   const m = posManos(cx, yT);   // donde estan sus manos ahora (se mueven al beber, barajar...)
   const manoD = escena === "muerte" ? manoDerechaFinal(cx, yT) : m.d;
@@ -162,13 +182,13 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.moveTo(cx - 14 * s, hy - 6 * s); ctx.lineTo(cx - 9 * s, hy - 8 * s); ctx.moveTo(cx - 11 * s, hy + 1 * s); ctx.lineTo(cx - 6 * s, hy - 1 * s); ctx.stroke();
 
   // Parpadea cada pocos segundos (menos cuando esta loco: ya no parpadea)
-  const parpadeo = !loco && (tiempoTotal % 4.3) < 0.13;
+  const parpadeo = !loco && parpadeando();
   ctx.shadowColor = enfadado ? "#ff2020" : ropa.ojos || "#ffe9b0"; ctx.shadowBlur = 8 * s;   // brillo de los ojos
 
   // Ojos (si esta poniendo una cara especial, la dibuja vivo.js y se salta la normal)
   const gst = gestoActual();
   if (gst) dibujarGesto(gst, cx, hy, hueso);
-  else if (parpadeo || forasteroDormido()) {   // forasteroDormido: Noche 6, todavia no ha despertado
+  else if (parpadeo || forasteroDormido() || (dormido && !rivalActual())) {   // forasteroDormido: Noche 6, todavia no ha despertado
     ctx.strokeStyle = "#e8e0c8"; ctx.lineWidth = 2 * s;
     ctx.beginPath(); ctx.moveTo(cx - 14 * s, hy - 3 * s); ctx.lineTo(cx - 6 * s, hy - 3 * s); ctx.moveTo(cx + 6 * s, hy - 3 * s); ctx.lineTo(cx + 14 * s, hy - 3 * s); ctx.stroke();
   } else if (loco) {
@@ -177,10 +197,11 @@ function dibujarVaqueroDeFrente(pres) {
     ctx.beginPath(); ctx.arc(cx + 11 * s, hy - 2 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(cx - 10 * s + (Math.random() - 0.5) * 4 * s, hy - 3 * s, 2.5 * s, 0, Math.PI * 2); ctx.fill();
   } else {
-    const mira = miradaRival();   // al despertar, el forastero mira a los lados
+    const ojo = mirarA(cx, hy);   // te sigue con la mirada (gestos.js)
+    const mira = miradaRival() + ojo.x;   // al despertar, el forastero mira a los lados
     ctx.fillStyle = enfadado ? "#ff3b3b" : "#e8e0c8";
-    ctx.beginPath(); ctx.arc(cx - 10 * s + mira, hy - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(cx + 10 * s + mira, hy - 3 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx - 10 * s + mira, hy - 3 * s + ojo.y, 3 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 10 * s + mira, hy - 3 * s + ojo.y, 3 * s, 0, Math.PI * 2); ctx.fill();
     ctx.lineWidth = 3 * s;
     if (enfadado) {   // cejas enfadadas (hacia abajo en el centro)
       ctx.beginPath(); ctx.moveTo(cx - 17 * s, hy - 13 * s); ctx.lineTo(cx - 5 * s, hy - 8 * s);
@@ -201,6 +222,7 @@ function dibujarVaqueroDeFrente(pres) {
     ctx.fillStyle = "#9fd0ff";
     ctx.beginPath(); ctx.arc(cx + 20 * s, hy - 12 * s + caida * s, 2.2 * s, 0, Math.PI * 2); ctx.fill();
   }
+  if (ropa.barba) dibujarBarba(ropa.barba, cx, hy);   // Josiah, el padre (modos.js)
   // Boca (se abre y se cierra cuando habla)
   ctx.lineWidth = 2.5 * s; ctx.strokeStyle = hueso; ctx.beginPath();
   if (gst && !hablando) { }   // la boca ya la ha dibujado el gesto
@@ -214,13 +236,13 @@ function dibujarVaqueroDeFrente(pres) {
   else if (enfadado || suplica) ctx.arc(cx, hy + 18 * s, 8 * s, Math.PI * 1.15, Math.PI * 1.85);
   else { ctx.moveTo(cx - 8 * s, hy + 12 * s); ctx.lineTo(cx + 6 * s, hy + 12 * s); }
   ctx.stroke();
-  // La paja en la boca (se mueve como si la mordiera)
-  const mordida = Math.sin(tiempoTotal * (loco ? 9 : tic === "nervioso" ? 16 : 2.5)) * 3 * s;   // nervioso: la muerde muy rapido
-  ctx.strokeStyle = "#d8b84a"; ctx.lineWidth = 3 * s;
-  if (ropa.paja !== false) { ctx.beginPath(); ctx.moveTo(cx + 5 * s, hy + 12 * s); ctx.lineTo(cx + 40 * s, hy + 2 * s + mordida); ctx.stroke(); }
+  // La pipa en la boca (antes era una paja). Se mueve un poco; nervioso, muy rapido y echa mas humo
+  const mordida = Math.sin(tiempoTotal * (loco ? 9 : tic === "nervioso" ? 16 : 2.5)) * 2 * s;
+  if (ropa.paja !== false) dibujarPipa(cx, hy, mordida);
+  if (!rivalActual()) dibujarZetas(cx, hy);   // dormido: Z z Z
 
   // Sombrero vaquero: copa con la parte de arriba hundida y ala que sube por los lados
-  const by = hy - 22 * s - m.sombrero;   // altura del ala (sube un poco cuando se lo coloca)
+  const by = hy - 22 * s - m.sombrero - sust * 7 * s;   // altura del ala (sube cuando se lo coloca... o del susto)
   ctx.fillStyle = ropa.copa;
   ctx.beginPath();          // copa
   ctx.moveTo(cx - 27 * s, by);
@@ -246,6 +268,7 @@ function dibujarVaqueroDeFrente(pres) {
 
   // El arma en la escena final
   if (escena === "muerte" && tiempoEscena >= M.sube) dibujarArmaEscena(manoD.x, manoD.y);
+  if (!pres) zonasTocarVaquero(cx, hy, by);   // si le tocas el sombrero o la cara, reacciona (gestos.js)
 
   // Bocadillo con lo que dice
   if (bocadillo && !dialogo) {

@@ -2,7 +2,7 @@
 //  RIVALES: otros personajes que se sientan al otro lado de la mesa
 //  - Clementine: la mujer de Jeremias. Vuelve para jugar al Poker... y hace trampas (en cualquier dificultad).
 //  - El forastero (Noche 6): ahora TU llevas el sombrero. Un forastero nuevo despierta enfrente.
-//  Se dibujan con el mismo cuerpo que Jeremias, cambiando la ropa, el pelo, la paja y la cicatriz.
+//  Se dibujan con el mismo cuerpo que Jeremias, cambiando la ropa, el pelo, la pipa y la cicatriz.
 // =====================================================================
 const RIVALES = {
   clementine: {
@@ -58,7 +58,7 @@ const FRASES_NOCHE6 = {
   intro: [
     "...",
     "¿Dónde... dónde estoy? ¿Esto es un sótano?",
-    "¿Quién eres tú? ¿Por qué llevas ese sombrero? ¿Y esa paja?",
+    "¿Quién eres tú? ¿Por qué llevas ese sombrero? ¿Y esa pipa?",
     "Hay una nota en la mesa. Dice que si te gano, la puerta se abre.",
     "Vale. Vale. Juguemos al Veintiuno. Es el único que conozco.",
   ],
@@ -82,6 +82,7 @@ function premioClementine() {
   stats.compras["adorno:flor"] = true;
   guardarStats();
   conseguirLogro("clementine");
+  ganarCromo("clementine");   // su cromo (modos.js)
 }
 
 // Dibujo extra del rival: melena larga (Clementine), detras de la cabeza

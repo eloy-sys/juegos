@@ -43,8 +43,8 @@ function sonido(nombre) {
     if (nombre === "tic") tono(1400, 0.02, 0.012, "square");                 // reloj de pared
     if (nombre === "tac") tono(1050, 0.02, 0.012, "square");
     if (nombre === "tecla") tono(800 + Math.random() * 300, 0.025, 0.04, "square");          // maquina de escribir
-    if (nombre === "viento") ruido(2.5, 0.035, 350, "lowpass");             // rafaga de viento
-    if (nombre === "crujido") tono(80 + Math.random() * 40, 0.25, 0.03, "sawtooth", 50);   // la madera cruje
+    if (nombre === "viento") ruido(2.5, 0.016, 350, "lowpass");             // rafaga de viento (muy suave)
+    if (nombre === "crujido") tono(80 + Math.random() * 40, 0.25, 0.014, "sawtooth", 50);   // la madera cruje (muy suave)
     if (nombre === "boton") tono(600, 0.04, 0.05);
     if (nombre === "vida") tono(220, 0.5, 0.2, "triangle", 110);
     if (nombre === "clac") { ruido(0.05, 0.6, 1500); setTimeout(() => ruido(0.07, 0.6, 800), 140); tono(90, 0.12, 0.3); }
@@ -52,7 +52,10 @@ function sonido(nombre) {
     if (nombre === "puerta") { tono(170, 1.4, 0.12, "sawtooth", 85); }
     if (nombre === "moneda") { tono(2600, 0.25, 0.08); setTimeout(() => tono(3100, 0.4, 0.06), 90); }
     if (nombre === "logro") { tono(660, 0.15, 0.08, "triangle"); setTimeout(() => tono(880, 0.15, 0.08, "triangle"), 120); setTimeout(() => tono(1320, 0.35, 0.08, "triangle"), 240); }
-    if (nombre === "latido") { tono(60, 0.15, 0.25); setTimeout(() => tono(52, 0.18, 0.2), 180); }   // corazon: pum-pum
+    if (nombre === "latido") {   // corazon: pum-pum (fuerte, con un golpe sordo debajo)
+      tono(60, 0.16, 0.5); ruido(0.08, 0.35, 120, "lowpass");
+      setTimeout(() => { tono(52, 0.2, 0.42); ruido(0.08, 0.3, 110, "lowpass"); }, 180);
+    }
     if (nombre === "zumbido") tono(55, 3.5, 0.04, "sawtooth", 50);                                   // nota grave de tension
     if (nombre === "pillado") { tono(300, 0.1, 0.15, "square"); setTimeout(() => tono(600, 0.25, 0.15, "square"), 100); }
     if (nombre === "trago") { ruido(0.3, 0.08, 600, "lowpass"); setTimeout(() => ruido(0.25, 0.06, 500, "lowpass"), 350); }
@@ -63,6 +66,14 @@ function sonido(nombre) {
     if (nombre === "risa") for (let i = 0; i < 4; i++) setTimeout(() => tono(210 - i * 12, 0.09, 0.07, "sawtooth"), i * 120);   // je, je, je
     if (nombre === "dado") for (let i = 0; i < 4; i++) setTimeout(() => { ruido(0.04, 0.35, 1800 + Math.random() * 1200); tono(300 + Math.random() * 200, 0.03, 0.05, "square"); }, i * 140 + Math.random() * 40);   // el dado rueda por la mesa
     if (nombre === "hallazgo") { tono(523, 0.2, 0.07, "triangle"); setTimeout(() => tono(784, 0.4, 0.07, "triangle"), 150); }
+    if (nombre === "respiro") ruido(0.7, 0.014, 650, "lowpass");                                      // respira fuerte (muy flojito)
+    if (nombre === "ronquido") { tono(72, 1.1, 0.05, "sawtooth", 58); ruido(1.0, 0.03, 400, "lowpass"); }   // ronca
+    if (nombre === "porrazo") { ruido(0.25, 0.9, 220, "lowpass"); tono(58, 0.35, 0.5, "sine", 35); }        // golpe con la mano en la mesa
+    if (nombre === "dedo") { tono(150 + Math.random() * 30, 0.04, 0.06, "triangle"); ruido(0.03, 0.1, 900, "lowpass"); }   // tamborilea
+    if (nombre === "sorpresa") tono(320, 0.2, 0.08, "triangle", 760);                                  // ¡eh!
+    if (nombre === "chillido") { tono(2600, 0.05, 0.04, "square", 3200); setTimeout(() => tono(2900, 0.06, 0.035, "square", 3400), 110); }   // la rata
+    if (nombre === "trueno") { ruido(2.8, 0.35, 140, "lowpass"); tono(42, 2.4, 0.3, "sine", 28); }
+    if (nombre === "lluvia") ruido(2.6, 0.022, 1400, "lowpass");
     if (nombre === "golpe") { ruido(0.3, 0.7, 260, "lowpass"); tono(65, 0.6, 0.45, "sine", 38); tono(98, 2.2, 0.06, "sawtooth", 92); tono(147, 2.2, 0.05, "triangle", 140); }   // golpe + acorde grave de jefe
   } catch (e) {}
 }

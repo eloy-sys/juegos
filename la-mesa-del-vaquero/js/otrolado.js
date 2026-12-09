@@ -128,7 +128,7 @@ function paredOtroLado() {
     pensar(sp.x, sp.y, sp.w, sp.h, [
       "En el espejo hay un vaquero con sombrero. Tardas un segundo en saber que eres tú.",
       "El espejo se rompió en 1887. Nadie lo cambió.",
-      "Tienes una paja en la boca. No recuerdas habértela puesto.",
+      "Tienes una pipa en la boca. No recuerdas habértela puesto.",
       "Tus ojos brillan en la oscuridad. Los de él no.",
     ]);
     pensar(lx - 30 * s, ly - 20 * s, 60 * s, 30 * s, [

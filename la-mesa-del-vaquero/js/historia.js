@@ -36,7 +36,7 @@ const NOCHES = [
       "Polvo Seco, 1869. Elías Cuervo vuelve al pueblo después de diez años. Trae un caballo blanco y ganas de jugar.",
       "Esa noche le gana a su hermano pequeño una partida. Una sola. Se ríe, recoge las fichas y se va a dormir.",
       "A la mañana siguiente, el caballo blanco vuelve solo por la calle principal.",
-      "Jeremías nunca volvió a hablar de su hermano. Pero desde entonces, muerde una paja cuando está nervioso.",
+      "Jeremías nunca volvió a hablar de su hermano. Pero desde entonces, fuma en pipa cuando está nervioso.",
     ],
   },
   {
@@ -88,7 +88,7 @@ const NOCHES = [
       "Gracias por volver. Ahora puedo descansar.",
     ],
     historia: [
-      "Jeremías Cuervo se quita el sombrero y lo deja sobre la mesa. Escupe la paja. Sonríe.",
+      "Jeremías Cuervo se quita el sombrero y lo deja sobre la mesa. Apaga la pipa. Sonríe.",
       "La lámpara parpadea una vez. Cuando vuelve la luz, la silla de enfrente está vacía.",
       "La puerta del sótano está abierta. Pero tú no te mueves. Coges el sombrero.",
       "Polvo Seco, hoy. Alguien se ha quedado dormido en el saloon equivocado. Abre los ojos... y al otro lado de la mesa, estás tú.",
@@ -100,14 +100,18 @@ let historia = null;          // si juegas una noche: { noche (0 a 4), gano: tru
 const nochesHechas = () => stats.noches || 0;
 
 // Empezar una noche (n = 0 es la primera)
-function empezarNoche(n) {
+// serie: 1 = las cinco noches; 2 = la segunda parte, "La familia" (modos.js)
+function empezarNoche(n, serie = 1) {
   empezarJuego();             // reinicia todo y pone la intro (con el texto de la noche)
-  historia = { noche: n, gano: null };
+  historia = { noche: n, gano: null, serie };
+  const noche = nocheActual();
+  modo = noche.rival ? { tipo: "historia2", rival: noche.rival } : null;   // en la segunda parte juegas contra la familia
+  reiniciarAmbiente();
 }
 
 // Despues de la intro, Jeremias habla y empieza la partida de esa noche
 function empezarCharlaNoche() {
-  const noche = NOCHES[historia.noche];
+  const noche = nocheActual();
   let frases = noche.intro;
   if (!stats.explicado) stats.explicado = {};
   if (!stats.explicado[noche.juego]) {   // primera vez con este juego: te lo explica
@@ -119,11 +123,16 @@ function empezarCharlaNoche() {
 
 // Se acaba la partida de una noche
 function finNoche(ganador) {
-  const noche = NOCHES[historia.noche];
+  const noche = nocheActual();
   historia.gano = ganador === "j";
   if (historia.gano) {
-    stats.noches = Math.max(nochesHechas(), historia.noche + 1); guardarStats();
-    if (stats.noches >= NOCHES.length) conseguirLogro("historia");
+    if (historia.serie === 2) {
+      stats.noches2 = Math.max(nochesHechas2(), historia.noche + 1); guardarStats();
+      if (stats.noches2 >= NOCHES2.length) conseguirLogro("historia2");
+    } else {
+      stats.noches = Math.max(nochesHechas(), historia.noche + 1); guardarStats();
+      if (stats.noches >= NOCHES.length) conseguirLogro("historia");
+    }
     decir(noche.gana, () => { partida = null; cambiarEscena("noche"); });
   } else {
     decir(["La casa siempre gana, forastero.", "Esta noche no ha sido la tuya. Vuelve a sentarte cuando quieras."], () => { partida = null; cambiarEscena("noche"); });
@@ -132,7 +141,8 @@ function finNoche(ganador) {
 
 // Pantalla entre noches: si ganas, el trozo de historia (frase a frase); si pierdes, reintentar
 function dibujarPantallaNoche() {
-  const noche = NOCHES[historia.noche];
+  const noche = nocheActual();
+  const lista = nochesDe(historia.serie);
   ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
   const ancho = Math.min(W * 0.86, 720 * s);
   let y = H * (vertical ? 0.14 : 0.16);
@@ -151,7 +161,7 @@ function dibujarPantallaNoche() {
     });
     ctx.globalAlpha = 1;
   } else {
-    texto("Jeremías te ha ganado esta noche.", W / 2, y, 20 * s, "#888", "center", false, ancho); y += 40 * s;
+    texto(`${noche.rival ? RIVALES[noche.rival].nombre : "Jeremías"} te ha ganado esta noche.`, W / 2, y, 20 * s, "#888", "center", false, ancho); y += 40 * s;
   }
   if (!listo) {
     texto(`${toca(true)} para ver todo`, W - 20 * s, H - 20 * s, 12 * s, "#444", "right", false);
@@ -160,9 +170,9 @@ function dibujarPantallaNoche() {
   }
   // Botones: siguiente noche, reintentar, creditos al final...
   const botones = [];
-  const ultima = historia.noche === NOCHES.length - 1;
-  if (historia.gano && !ultima) botones.push({ t: `Noche ${historia.noche + 2}`, w: 200 * s, accion: () => empezarNoche(historia.noche + 1) });
-  if (!historia.gano) botones.push({ t: "Reintentar", w: 200 * s, accion: () => empezarNoche(historia.noche) });
+  const ultima = historia.noche === lista.length - 1;
+  if (historia.gano && !ultima) botones.push({ t: `Noche ${historia.noche + 2}`, w: 200 * s, accion: () => empezarNoche(historia.noche + 1, historia.serie) });
+  if (!historia.gano) botones.push({ t: "Reintentar", w: 200 * s, accion: () => empezarNoche(historia.noche, historia.serie) });
   if (historia.gano && ultima) botones.push({ t: "Ver créditos", w: 200 * s, accion: () => cambiarEscena("creditos") });
   botones.push({ t: "Volver al menú", w: 200 * s, accion: volverAlMenu });
   filaBotones(botones, Math.max(H * 0.72, y + 20 * s), 50 * s, 16 * s);
@@ -170,18 +180,23 @@ function dibujarPantallaNoche() {
 
 // Panel del menu: la lista de las cinco noches
 function dibujarPanelHistoria() {
-  const h = hojaPapel("LAS CINCO NOCHES");
-  const hechas = nochesHechas();
-  const alto = (vertical ? 62 : 54) * s, hueco = 8 * s;
+  const serie = segundaParteAbierta() ? serieHistoria : 1;
+  const lista = nochesDe(serie);
+  const h = hojaPapel(serie === 2 ? "SEGUNDA PARTE: LA FAMILIA" : "LAS CINCO NOCHES");
+  const hechas = serie === 2 ? nochesHechas2() : nochesHechas();
+  const alto = (vertical ? 58 : 50) * s, hueco = 8 * s;
   const bw = h.ancho - 40 * s;
-  NOCHES.forEach((noche, i) => {
-    const y = h.y + 70 * s + i * (alto + hueco);
+  lista.forEach((noche, i) => {
+    const y = h.y + 64 * s + i * (alto + hueco);
     const abierta = i <= hechas, hecha = i < hechas;
     const estado = hecha ? "✓ Completada" : abierta ? "Jugar" : "Bloqueada";
-    const sub = abierta ? `${JUEGOS[noche.juego].nombre} · ${DIFICULTADES[noche.dificultad].nombre}${noche.vidasV ? " · el vaquero tiene " + noche.vidasV + " vidas" : ""} — ${estado}` : "Gana la noche anterior para abrirla";
-    boton(`Noche ${i + 1}: ${abierta ? noche.titulo : "???"}`, h.x + 20 * s, y, bw, alto, () => { panel = null; empezarNoche(i); }, abierta, sub);
+    const contra = noche.rival ? `contra ${RIVALES[noche.rival].nombre} · ` : "";
+    const sub = abierta ? `${contra}${JUEGOS[noche.juego].nombre} · ${DIFICULTADES[noche.dificultad].nombre}${noche.vidasV ? " · " + noche.vidasV + " vidas" : ""} — ${estado}` : "Gana la noche anterior para abrirla";
+    boton(`Noche ${i + 1}: ${abierta ? noche.titulo : "???"}`, h.x + 20 * s, y, bw, alto, () => { panel = null; empezarNoche(i, serie); }, abierta, sub);
   });
-  const yInfo = h.y + 70 * s + NOCHES.length * (alto + hueco) + 16 * s;
-  textoLargo("Cada noche, un juego y un trozo de la historia de Jeremías. Si pierdes, repites la noche.", W / 2, yInfo, h.ancho - 40 * s, 14 * s, "#5a4530", "center");
-  boton("Volver", W / 2 - 70 * s, h.y + h.alto - 60 * s, 140 * s, 42 * s, () => { panel = null; });
+  const yInfo = h.y + 64 * s + lista.length * (alto + hueco) + 10 * s;
+  const otra = serie === 1 ? "Segunda parte: La familia" : "Las cinco noches";
+  if (segundaParteAbierta()) boton(otra, W / 2 - 150 * s, yInfo, 300 * s, 40 * s, () => { serieHistoria = serie === 1 ? 2 : 1; });
+  else textoLargo(nochesHechas() >= NOCHES.length ? "Segunda parte: gana a toda la familia Cuervo (en el saloon de arriba) para abrirla." : "Cada noche, un juego y un trozo de la historia de Jeremías. Si pierdes, repites la noche.", W / 2, yInfo + 6 * s, h.ancho - 40 * s, 13.5 * s, "#5a4530", "center");
+  boton("Volver", W / 2 - 70 * s, h.y + h.alto - 56 * s, 140 * s, 42 * s, () => { panel = null; });
 }

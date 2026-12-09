@@ -91,6 +91,8 @@ function carta(c, x, y, w, h, boca = true, accion = null, resaltar = false, anim
       boca = k > 0.5;
     }
   }
+  const tb = temblorCartas();   // a una vida, con Jeremias loco o tras un golpe: las cartas tiemblan (ambiente.js)
+  if (tb) { x += (Math.random() - 0.5) * tb; y += (Math.random() - 0.5) * tb; }
   const clicable = accion && k >= 1;
   const encima = clicable && raton.x > x && raton.x < x + w && raton.y > y && raton.y < y + h;
   // Ayuda: si el raton esta encima de una carta especial boca arriba, apunta que explicar

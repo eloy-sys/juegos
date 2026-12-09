@@ -8,8 +8,9 @@ function dibujarPartida() {
 
   // Marcadores
   texto(p.dos ? "JUGADOR 1" : "TÚ", 20 * s, 26 * s, 18 * s, "#f3e3c0", "left");
+  if (!p.dos) caraPersonaje(personajeId(), 60 * s, 25 * s, 7 * s, "#f3e3c0");   // tu personaje (Opciones)
   texto(corazones(p.vidas.j, p.vidasMax.j), 20 * s, 52 * s, 22 * s, "#d33", "left");
-  const conFichas = p.juego !== "mentiroso";   // en el Mentiroso no se juega con fichas
+  const conFichas = !["mentiroso", "tambor"].includes(p.juego);   // en el Mentiroso y El Tambor no se juega con fichas
   if (conFichas) texto(`${p.fichas.j} fichas`, 20 * s, 78 * s, 16 * s, "#e0c060", "left");
   texto(p.dos ? "JUGADOR 2" : "VAQUERO", W - 20 * s, 26 * s, 18 * s, "#f3e3c0", "right");
   texto(corazones(p.vidas.v, p.vidasMax.v), W - 20 * s, 52 * s, 22 * s, "#d33", "right");
@@ -52,7 +53,7 @@ function dibujarPartida() {
   const centroY = yT + (vertical ? 128 : 62) * s;        // centro de la mesa
 
   // Mazo a la izquierda (de ahi salen las cartas al repartir)
-  if (!["maldita", "dados", "memoria", "mentiroso"].includes(p.juego)) {
+  if (!["maldita", "dados", "memoria", "mentiroso", "tambor"].includes(p.juego)) {
     const o = puntoOrigen("mazo");
     for (let i = 3; i >= 0; i--) carta(null, o.x - 22 * s + i * 1.5 * s, o.y - 31 * s - i * 1.5 * s, 44 * s, 62 * s, false);
   }
@@ -135,6 +136,7 @@ function dibujarPartida() {
   if (p.juego === "poker") dibujarMesaPoker(g);
   if (p.juego === "dados") dibujarMesaDados(g);
   if (p.juego === "memoria") dibujarMesaMemoria(g);
+  if (p.juego === "tambor") dibujarMesaTambor(g);
 
   // Todo o nada en marcha: que se vea bien
   if (p.apuestaVida) texto("TODO O NADA: quien pierda esta mano, pierde una vida", W / 2, vertical ? yT - 62 * s : 84 * s, 16 * s, "#ff6b4a");
@@ -209,7 +211,7 @@ function dibujarEleccion() {
   texto("¿A qué quieres jugar?", W / 2, yT + 26 * s, 22 * s, "#f3e3c0");
   texto(`Dificultad: ${DIFICULTADES[dificultad].nombre}`, W / 2, yT + 50 * s, 14 * s, dificultad === "pesadilla" ? "#e05050" : "#c9ad78", "center", false);
   // Siete juegos en dos columnas (los bloqueados se ven, pero no se pueden pulsar)
-  const lista = Object.entries(JUEGOS);
+  const lista = Object.entries(JUEGOS).filter(([k]) => k !== "tambor");   // El Tambor solo se juega desde el saloon
   const col = Math.min(330 * s, (W - 30 * s) / 2), alto = (vertical ? 58 : 48) * s;
   lista.forEach(([clave, j], i) => {
     const solo = i === lista.length - 1 && lista.length % 2 === 1;   // el ultimo, si es impar, va centrado

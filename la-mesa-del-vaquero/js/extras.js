@@ -93,7 +93,10 @@ function dibujarExtras() {
     { t: "Noche a tu medida", sub: "Tú pones las reglas: vidas, fichas, tienda...", accion: () => { panel = "medida"; } },
     { t: "Dos jugadores", sub: "El Veintiuno en el mismo móvil. Jeremías reparte.", accion: () => empezarModo({ tipo: "dos" }) },
     { t: `Noche 6: El otro lado${stats.logros.otrolado ? "  ✓" : ""}`, sub: "Ahora el sombrero es tuyo. Alguien despierta enfrente.", accion: () => empezarModo({ tipo: "noche6", rival: "forastero" }) },
-    { t: `La noche de Clementine${stats.clementine ? "  ✓" : ""}`, sub: "Ella vuelve. Póker... y cartas en la manga.", accion: () => empezarModo({ tipo: "clementine", rival: "clementine" }) },
+    { t: `La familia Cuervo${familiaCompleta() ? "  ✓" : ""}`, sub: `Clementine, Elías, Abigail y Josiah. Ganas a uno y sale el siguiente (${FAMILIA.filter((f) => familiaVencida(f.id)).length}/${FAMILIA.length})`, accion: () => { panel = "familia"; } },
+    { t: `El Torneo${stats.logros.torneo ? "  ✓" : ""}`, sub: `Todos los juegos seguidos. Gana 4 y eres el campeón · Récord: ${stats.mejorTorneo || 0}`, accion: () => empezarModo({ tipo: "torneo", i: 0, ganadas: 0 }) },
+    { t: `Encuesta del forastero${stats.encuesta && stats.encuesta.hecha ? "  ✓" : ""}`, sub: "Cinco preguntas sobre el juego. Es un requisito para El Tambor.", accion: () => { panel = "encuesta"; encuestaPaso = 0; } },
+    { t: tamborAbierto() ? `El Tambor${stats.logros.ruleta ? "  ✓" : ""}` : "El Tambor  🔒", sub: tamborAbierto() ? "Un revólver. Balas de verdad y de fogueo." : `Juego secreto · Requisitos: ${requisitosTambor().filter((r) => r.ok).length}/5`, accion: () => { panel = "tambor"; } },
   ];
   const alto = Math.min((vertical ? 60 : 52) * s, (h.alto - 170 * s) / lista.length - 8 * s), hueco = 8 * s, bw = h.ancho - 40 * s;
   lista.forEach((o, i) => boton(o.t, h.x + 20 * s, h.y + 66 * s + i * (alto + hueco), bw, alto, o.accion, true, o.sub));
@@ -124,6 +127,15 @@ function empezarModo(m) {
   } else if (m.tipo === "clementine") {
     decir(FRASES_CLEMENTINE.intro, () => explicarAntes("poker", () => empezarPartida("poker", "normal",
       { cartel: { arriba: "LA DAMA DEL SALOON", nombre: "CLEMENTINE CUERVO", abajo: "«la de la carta en la manga»" } })));
+  } else if (m.tipo === "familia") {
+    const f = FAMILIA[m.familiar];
+    decir(f.intro, () => explicarAntes(f.juego, () => empezarPartida(f.juego, f.dif,
+      { vidasV: f.vidasV, cartel: { arriba: `LA FAMILIA CUERVO · ${f.parentesco.toUpperCase()}`, nombre: RIVALES[f.id].nombreLargo, abajo: JUEGOS[f.juego].nombre } })));
+  } else if (m.tipo === "torneo") {
+    modo.lista = JUEGOS_DE_MESA().filter((k) => !juegoBloqueado(k));
+    decir(["El Torneo del Cuervo. Todos mis juegos, uno detrás de otro.", `Son ${modo.lista.length}. Si me ganas ${Math.ceil(modo.lista.length / 2 + 0.01)}, eres el campeón de El Último Trago.`, "Dos vidas por juego. Sin descanso."], siguienteTorneo);
+  } else if (m.tipo === "tambor") {
+    explicarAntes("tambor", () => empezarPartida("tambor", "normal", { vidasJ: 3, vidasV: 3, sinTienda: true, cartel: { arriba: "EL JUEGO SECRETO", nombre: "EL TAMBOR", abajo: "Balas de verdad y de fogueo" } }));
   } else if (m.tipo === "noche6") {
     // Primero la camara da la vuelta a la mesa; el forastero despierta; y entonces habla
     modo.giroT = tiempoTotal + 0.5;
@@ -150,7 +162,7 @@ function nombreJugador(quien) {
 // ---------- SUPERVIVENCIA ----------
 function siguienteRonda() {
   const r = modo.ronda;
-  const juegos = Object.keys(JUEGOS).filter((k) => k !== modo.ultimo);   // nunca el mismo dos veces seguidas
+  const juegos = JUEGOS_DE_MESA().filter((k) => k !== modo.ultimo);   // nunca el mismo dos veces seguidas
   const juego = azar(juegos);
   modo.ultimo = juego;
   const dif = r <= 2 ? "facil" : r <= 5 ? "normal" : "pesadilla";   // cada vez mas dificil
@@ -184,7 +196,7 @@ const GIROS = [
 function retoDeHoy() {
   const fecha = hoy();
   const azarHoy = azarConSemilla(Number(fecha.replace(/-/g, "")));
-  const juegos = Object.keys(JUEGOS);
+  const juegos = JUEGOS_DE_MESA();
   const juego = juegos[Math.floor(azarHoy() * juegos.length)];
   const giro = GIROS[Math.floor(azarHoy() * GIROS.length)];
   return { fecha, juego, giro, dif: giro.dif || "normal", hecho: !!(stats.retos || {})[fecha] };
@@ -271,6 +283,38 @@ function finModo(ganador) {
       titulo: gana ? "LA NOCHE DE CLEMENTINE" : "GANA CLEMENTINE", color: gana ? "#ffcf7a" : "#c0392b",
       lineas: gana ? ["Le has ganado a la dama del saloon.", "Premio: la flor de Clementine, gratis en el Baúl."] : ["Vigila sus mangas: si ves brillar una carta, tócala.", "La vela de la tienda no la deja hacer trampas."],
       botones: [otraVez, alSaloon] });
+  } else if (m.tipo === "familia") {
+    const f = FAMILIA[m.familiar];
+    if (gana) {
+      if (!stats.familia) stats.familia = {};
+      stats.familia[f.id] = true; guardarStats();
+      ganarCromo(f.id);
+      if (familiaCompleta()) conseguirLogro("familia");
+    }
+    const sig = FAMILIA[m.familiar + 1];
+    fin(gana ? f.victoria : f.derrota, {
+      titulo: gana ? `HAS VENCIDO A ${RIVALES[f.id].nombreLargo}` : `GANA ${RIVALES[f.id].nombreLargo}`, color: gana ? "#ffcf7a" : "#c0392b",
+      lineas: gana ? [sig ? `Siguiente: ${RIVALES[sig.id].nombreLargo} (${sig.parentesco.toLowerCase()})` : "Has vencido a toda la familia Cuervo.", familiaCompleta() && nochesHechas() >= NOCHES.length ? "¡La segunda parte de la historia está abierta!" : ""] : [`${JUEGOS[f.juego].nombre} · ${DIFICULTADES[f.dif].nombre}`],
+      botones: [gana && sig ? { t: "Siguiente", accion: () => empezarFamiliar(m.familiar + 1) } : otraVez, { t: "La familia", accion: () => { volverAlMenu(); panel = "familia"; } }] });
+  } else if (m.tipo === "torneo") {
+    if (gana) m.ganadas++;
+    m.i++;
+    const n = m.lista.length, meta = Math.ceil(n / 2 + 0.01);
+    if (m.i < n) {
+      decir([gana ? azar(["Ese es tuyo.", "Hm. Uno para ti.", "Bien jugado. Siguiente."]) : azar(["Ese es mío. Je.", "La casa gana. Siguiente.", "Uno para mí."]), `Llevas ${m.ganadas} de ${m.i}.`], () => { partida = null; siguienteTorneo(); });
+    } else {
+      stats.mejorTorneo = Math.max(stats.mejorTorneo || 0, m.ganadas); guardarStats();
+      const campeon = m.ganadas >= meta;
+      if (campeon) conseguirLogro("torneo");
+      if (m.ganadas >= n) conseguirLogro("torneo7");
+      fin(campeon ? ["...", `${m.ganadas} de ${n}. Eres el campeón del Cuervo, forastero.`] : [`${m.ganadas} de ${n}. El campeón sigo siendo yo.`], {
+        titulo: campeon ? "¡CAMPEÓN DEL CUERVO!" : "FIN DEL TORNEO", color: campeon ? "#ffcf7a" : "#b8a080",
+        lineas: [`Juegos ganados: ${m.ganadas} de ${n}`, `Tu récord: ${stats.mejorTorneo}`], botones: [{ t: "Otro torneo", accion: () => empezarModo({ tipo: "torneo", i: 0, ganadas: 0 }) }, alSaloon] });
+    }
+  } else if (m.tipo === "tambor") {
+    if (gana) conseguirLogro("ruleta");
+    fin(gana ? ["...", "Se acabó. Has ganado al juego que nadie gana.", "Ahora sí, forastero. Ya no tengo nada más que enseñarte."] : ["Je. La suerte también se acaba.", "Vuelve cuando quieras. El tambor siempre está cargado."], {
+      titulo: gana ? "HAS GANADO EL TAMBOR" : "GANA JEREMÍAS", color: gana ? "#ffcf7a" : "#a01515", lineas: ["El Tambor · el juego secreto"], botones: [otraVez, alSaloon] });
   } else if (m.tipo === "noche6") {
     if (gana) conseguirLogro("otrolado");
     // Aqui no se va directo al resultado: antes hay una pequena escena (otrolado.js)

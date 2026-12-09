@@ -37,7 +37,7 @@ function finPresentacion() { return inicioCartel() + 3.2; }
 function apodoVaquero() {
   if (stats.ganadas >= 5) return "«busca su revancha... y no la encuentra»";
   if (stats.ganadas >= 1) return "«el que perdió contra un forastero»";
-  return "«el Viejo de la Paja»";
+  return "«el Viejo de la Pipa»";
 }
 
 // El cartel de la presentacion del menu
@@ -106,6 +106,7 @@ function dibujarMenu() {
   texto("EL ÚLTIMO TRAGO", W / 2, H * 0.12, (vertical ? 40 : 56) * s, "#e8d3a0");
   ctx.shadowBlur = 0;
   texto("Un juego de Eloy Studios", W / 2, H * 0.12 + (vertical ? 34 : 44) * s, 16 * s, "#a08a60", "center", false);
+  dibujarCumpleMenu();   // en tu cumpleanos, letras amarillas (gestos.js)
   const yb = H * 0.6;
   // JUGAR (partida libre) y HISTORIA (las cinco noches): uno al lado del otro; en el movil, uno encima del otro
   // Si dejaste una partida a medias en este dispositivo: CONTINUAR y Reiniciar (guardado.js)
@@ -118,7 +119,7 @@ function dibujarMenu() {
     boton("HISTORIA", W / 2 + 10 * s, yb, 220 * s, 56 * s, () => { panel = "historia"; });
   }
   // Fila de botones pequenos: leyenda, diario, logros, opciones y creditos (en movil, en dos filas)
-  const fila = [...(trastiendaVista() ? [["EXTRAS", () => { panel = "extras"; }]] : []), ["Leyenda", () => { panel = "leyenda"; }], ["Diario", () => { panel = "diario"; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }], ["Baúl", () => { panel = "baul"; }],
+  const fila = [...(trastiendaVista() ? [["EXTRAS", () => { panel = "extras"; }]] : []), ["Leyenda", () => { panel = "leyenda"; }], ["Cromos", () => { panel = "cromos"; paginaPanel = 0; cromoElegido = null; }], ["Logros", () => { panel = "logros"; paginaPanel = 0; }], ["Baúl", () => { panel = "baul"; }],
                 ["Récords", () => { panel = "records"; }], ["Opciones", () => { panel = "opciones"; }], ["Créditos", () => cambiarEscena("creditos")]];
   const altoFila = (vertical ? 42 : 36) * s;
   const nFilas = filaBotones(fila.map(([t, f]) => ({ t, w: 118 * s, accion: f })), yb + 68 * s, altoFila, 10 * s);
@@ -143,7 +144,10 @@ function dibujarMenu() {
   if (panel === "dificultad") dibujarDificultad();
   if (panel === "historia") dibujarPanelHistoria();
   if (panel === "leyenda") dibujarLeyenda();
-  if (panel === "diario") dibujarDiario();
+  if (panel === "cromos") dibujarCromos();
+  if (panel === "familia") dibujarPanelFamilia();
+  if (panel === "encuesta") dibujarEncuesta();
+  if (panel === "tambor") dibujarPanelTambor();
   if (panel === "logros") dibujarLogros();
   if (panel === "opciones") dibujarOpciones();
   if (panel === "records") dibujarRecords();
@@ -235,7 +239,7 @@ function dibujarFin() {
   } else if (finTipo === "escape") {
     texto("HAS ESCAPADO", W / 2, y, (vertical ? 44 : 60) * s, "#5a3a10"); y += 60 * s;
     y += parrafo("Subes las escaleras del sótano. Arriba, El Último Trago está vacío y cubierto de polvo.", y, 20 * s, "#7a6040");
-    y += parrafo("En la barra hay una paja mordisqueada. Todavía está húmeda.", y, 18 * s, "#8a7050");
+    y += parrafo("En la barra hay una pipa. Todavía está caliente.", y, 18 * s, "#8a7050");
   } else if (finTipo === "compania") {
     // Final secreto: no juegas, no te vas... te quedas con el
     const brillo = ctx.createRadialGradient(W / 2, H * 0.3, 10 * s, W / 2, H * 0.3, Math.max(W, H) * 0.7);
@@ -244,7 +248,7 @@ function dibujarFin() {
     texto("COMPAÑÍA", W / 2, y, (vertical ? 44 : 60) * s, "#ffcf7a"); y += 60 * s;
     y += parrafo("No te vas. No juegas. Te quedas sentado.", y, 20 * s, "#e8c99a");
     y += parrafo("Jeremías deja las cartas en la mesa. Por primera vez en cien años, la lámpara deja de parpadear.", y, 18 * s, "#d4b080");
-    y += parrafo("Nadie gana. Nadie pierde. Y el viejo de la paja, por fin, no está solo.", y, 18 * s, "#c09a68");
+    y += parrafo("Nadie gana. Nadie pierde. Y el viejo de la pipa, por fin, no está solo.", y, 18 * s, "#c09a68");
   } else {
     texto("HAS PERDIDO", W / 2, y, (vertical ? 44 : 60) * s, "#a01515"); y += 60 * s;
     y += parrafo("Cierras los ojos... y vuelves a despertar en la misma silla.", y, 20 * s, "#888");
@@ -390,7 +394,7 @@ function dibujarAvisoLogro() {
   ctx.closePath(); ctx.fill();
   // Textos
   const tx = x + 88 * s, maxT = ancho - 100 * s;
-  texto("¡LOGRO CONSEGUIDO!", tx, y + 20 * s, 13 * s, "#e0b040", "left", true, maxT);
+  texto(a.titulo || "¡LOGRO CONSEGUIDO!", tx, y + 20 * s, 13 * s, "#e0b040", "left", true, maxT);
   texto(a.nombre, tx, y + 42 * s, 21 * s, "#fff4d0", "left", true, maxT);
   texto(a.desc, tx, y + 64 * s, 13 * s, "#d8cfb8", "left", false, maxT);
   if (a.extra) texto(a.extra, tx, y + 86 * s, 13 * s, "#ffd36b", "left", false, maxT);
@@ -459,12 +463,14 @@ function dibujar() {
     ayuda = null;
     dibujarHabitacion();
     if (suceso && suceso.tipo === "pasos") dibujarPolvo();
+    dibujarPolvoTecho();   // polvo del techo tras un golpe o un trueno (ambiente.js)
     if (partida) { dibujarPartida(); dibujarAnimacionesMesa(); }
     else if (decidiendoPuerta && !dialogo) dibujarDecisionPuerta();
     else if (eligiendo && !dialogo) dibujarEleccion();
     ctx.restore();
     if (tGolpe < 0.5 && golpe.quien === "j") { ctx.fillStyle = `rgba(160, 0, 0, ${0.35 * (1 - tGolpe / 0.5)})`; ctx.fillRect(0, 0, W, H); }   // destello rojo
     if (suceso && suceso.tipo === "apagon") dibujarApagon();
+    dibujarSucesosEncima();   // la lampara que se apaga y los relampagos
     dibujarCartelMesa();
     if (consejo && !dialogo) dibujarConsejo();
     if (ayuda && !dialogo) dibujarAyuda(ayuda);

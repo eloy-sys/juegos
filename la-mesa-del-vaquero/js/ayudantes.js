@@ -12,7 +12,10 @@ function barajar(lista) {
   return lista;
 }
 function despues(segundos, fn) { esperas.push({ t: segundos, fn }); }
-function decir(frases, alTerminar) { dialogo = { frases, i: 0, letras: 0, alTerminar }; }
+function decir(frases, alTerminar) {
+  if (estiloPendiente && !trailer) { frases = [estiloPendiente, ...frases]; estiloPendiente = null; }   // "eres como un perdigon..." (gestos.js)
+  dialogo = { frases, i: 0, letras: 0, alTerminar };
+}
 function comentar(texto) {
   const rv = rivalActual();
   if (rv) texto = rivalTexto(rivalTexto(texto, rv), rv, rv.comentarios);
@@ -41,7 +44,7 @@ function maxApuesta() {
 // ¿Que manía tiene ahora el vaquero? "nervioso", "confiado" o null. En Pesadilla, cara de poker siempre.
 function ticVaquero() {
   const p = partida;
-  if (escena !== "mesa" || !p || p.terminada || p.dos || dificultad === "pesadilla") return null;
+  if (escena !== "mesa" || !p || p.terminada || p.dos || p.experto || dificultad === "pesadilla") return null;   // modo experto: sin manias
   if (p.fase === "fin" || p.fase === "moneda") return null;
   return p.tic || null;   // cada juego lo apunta en partida.tic
 }
@@ -73,6 +76,7 @@ function decidesTu() {
   if (p.juego === "poker") return ["cambiar", "apuesta", "responder"].includes(p.fase);
   if (p.juego === "dados") return p.fase === "turno" && p.turno === "j";
   if (p.juego === "memoria") return p.fase === "elegir" && p.turno === "j" && p.elegidas.length === 0;
+  if (p.juego === "tambor") return p.fase === "tuTurno";
   return false;
 }
 function puedeUsar(obj) {

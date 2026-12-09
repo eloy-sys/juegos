@@ -39,6 +39,8 @@ function actualizar(dt) {
   }
 
   actualizarVivo(dt);   // musica, sucesos, madrugada, final secreto (vivo.js)
+  actualizarGestos(dt);  // impaciencia, sueno, chistes, respiracion (gestos.js)
+  actualizarAmbiente(dt); // reloj de pared, espejo, tormenta (ambiente.js)
 
   // Cosas programadas para "dentro de un rato"
   const lista = esperas;
@@ -71,7 +73,7 @@ function actualizar(dt) {
     if (ambiente.zumbido <= 0) { sonido("zumbido"); ambiente.zumbido = 4; }
     if (partida.vidas.j === 1 || partida.vidas.v === 1) {
       ambiente.latido -= dt;
-      if (ambiente.latido <= 0) { sonido("latido"); ambiente.latido = partida.vidas.j === 1 ? 0.75 : 1.1; }   // si eres tu, late mas rapido
+      if (ambiente.latido <= 0) { sonido("latido"); ambiente.latido = partida.vidas.j === 1 ? 0.75 : 1.1; if (partida.vidas.j === 1) vibrar(40); }   // si eres tu, late mas rapido (y el movil lo nota)
     }
   }
 
@@ -79,7 +81,12 @@ function actualizar(dt) {
   if (animVaquero && tiempoTotal - animVaquero.t > animVaquero.dur) animVaquero = null;
   if (escena === "mesa" && !dialogo && !animVaquero && !(partida && partida.trampa)) {
     relojAnim -= dt;
-    if (relojAnim <= 0) { empezarAnim(Math.random() < 0.55 ? "beber" : "sombrero"); relojAnim = 10 + Math.random() * 8; }
+    if (relojAnim <= 0 && !dormido) {
+      // Manías: bebe whisky, se coloca el sombrero, tamborilea, se rasca la barbilla, fuma... o golpea la mesa si esta enfadado
+      const lista = ["beber", "beber", "sombrero", "dedos", "barbilla", "pipa", "pipa"];
+      if (agitado()) lista.push("golpe", "dedos");
+      empezarAnim(azar(lista)); relojAnim = 9 + Math.random() * 8;
+    }
   }
 }
 const ambiente = { reloj: 1, tic: true, viento: 5, zumbido: 1, latido: 0 };

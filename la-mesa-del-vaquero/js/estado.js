@@ -53,6 +53,21 @@ const LOGROS = [
   { id: "rico",      nombre: "Bolsillos llenos",     desc: "Junta 100 fichas en tu bolsa." },
   { id: "clementine", nombre: "La dama del saloon",  desc: "Gánale a Clementine al Póker." },
   { id: "otrolado",  nombre: "El otro lado",         desc: "Gana la Noche 6 con el sombrero puesto." },
+  { id: "impaciente", nombre: "Paciencia de santo",  desc: "Haz que Jeremías se enfade por tardar en jugar." },
+  { id: "dormilon",  nombre: "Nana del Oeste",       desc: "Tarda tanto en jugar que Jeremías se quede dormido." },
+  { id: "manos",     nombre: "Manos largas",         desc: "Tócale el sombrero o la cara a Jeremías 10 veces." },
+  { id: "cumple",    nombre: "Feliz cumpleaños",     desc: "Juega el día de tu cumpleaños (ponlo en Opciones)." },
+  { id: "rata",      nombre: "Amigo de Bartolo",     desc: "Toca a la rata cuando cruce la mesa." },
+  { id: "espejo",    nombre: "Al otro lado del espejo", desc: "Encuentra las 5 cosas raras del espejo." },
+  { id: "cromos10",  nombre: "Media colección",      desc: "Consigue 10 cromos." },
+  { id: "cromos",    nombre: "¡Los tengo todos!",    desc: "Consigue todos los cromos." },
+  { id: "torneo",    nombre: "Campeón del Cuervo",   desc: "Gana el Torneo (4 juegos de 7)." },
+  { id: "torneo7",   nombre: "Torneo perfecto",      desc: "Gana los 7 juegos del Torneo." },
+  { id: "familia",   nombre: "Reunión familiar",     desc: "Gana a toda la familia Cuervo." },
+  { id: "experto",   nombre: "Sin ayudas",           desc: "Gana una partida en modo experto." },
+  { id: "historia2", nombre: "La familia descansa",  desc: "Completa la segunda parte de la historia." },
+  { id: "encuesta",  nombre: "Opinión de forastero", desc: "Responde la encuesta del forastero." },
+  { id: "ruleta",    nombre: "El último disparo",    desc: "Gánale a Jeremías en El Tambor." },
 ];
 // Colores del dorso de las cartas: [fondo, adornos]
 const DORSOS = {
@@ -71,7 +86,7 @@ function conseguirLogro(id) {
   avisosLogro.push({ nombre: l.nombre, desc: l.desc, extra: l.dorso ? `Nuevo dorso de cartas: ${DORSOS[l.dorso].nombre} (cámbialo en Opciones)` : "", t: null });
 }
 function guardarSecretos() { if (typeof trailer !== "undefined" && trailer) return; try { localStorage.setItem("vaquero_secretos", String(secretosVistos)); } catch (e) {} }
-let panel = null;           // ventana abierta en el menu: "leyenda", "diario", "logros", "opciones" o null
+let panel = null;           // ventana abierta en el menu: "leyenda", "cromos", "logros", "opciones"... o null
 let esperas = [];           // cosas que pasaran dentro de un rato: { t, fn }
 let finTipo = "";           // "muerte", "perder" o "escape"
 let armaFinal = "escopeta";

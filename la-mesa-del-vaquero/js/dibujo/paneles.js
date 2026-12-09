@@ -8,8 +8,11 @@ function dibujarDificultad() {
   Object.entries(DIFICULTADES).forEach(([clave, d], i) => {
     boton(d.nombre, W / 2 - bw / 2, h.y + 80 * s + i * (bh + 14 * s), bw, bh, () => { dificultad = clave; empezarJuego(); }, true, d.desc);
   });
-  const yy = h.y + 80 * s + 3 * (bh + 14 * s) + 14 * s;
-  textoLargo("La dificultad se queda fija hasta que termines la partida: no se puede cambiar a mitad.", W / 2, yy, h.ancho - 60 * s, 14 * s, "#5a4530", "center");
+  const yy = h.y + 80 * s + 3 * (bh + 14 * s) + 4 * s;
+  // Modo experto: sin tienda y sin manias (Jeremias no se delata)
+  const ex = !!stats.opciones.experto;
+  boton(`Modo experto: ${ex ? "SÍ" : "NO"}`, W / 2 - bw / 2, yy, bw, 46 * s, () => { stats.opciones.experto = !ex; guardarStats(); }, true, "Sin tienda y sin manías: Jeremías no se delata");
+  textoLargo("La dificultad se queda fija hasta que termines la partida: no se puede cambiar a mitad.", W / 2, yy + 62 * s, h.ancho - 60 * s, 14 * s, "#5a4530", "center");
   boton("Volver", W / 2 - 70 * s, h.y + h.alto - 64 * s, 140 * s, 42 * s, () => { panel = null; });
 }
 
@@ -52,34 +55,6 @@ function botonesPagina(h, total) {
   boton(">", W / 2 + 48 * s, y - 18 * s, 42 * s, 34 * s, () => { paginaPanel++; }, paginaPanel < total - 1);
 }
 
-// Diario: dos pestanas, los secretos que te ha contado y los objetos que has encontrado
-let pestanaDiario = "secretos";
-function dibujarDiario() {
-  const h = hojaPapel("DIARIO");
-  const pest = (t, clave, x) => boton(t, x, h.y + 52 * s, 150 * s, 32 * s, () => { pestanaDiario = clave; }, pestanaDiario !== clave);
-  pest(`Secretos ${secretosVistos}/${FRASES.secretos.length}`, "secretos", W / 2 - 156 * s);
-  pest(`Objetos ${objetosEncontrados()}/${OBJETOS.length}`, "objetos", W / 2 + 6 * s);
-  let yy = h.y + 108 * s;
-  const tam = (vertical ? 13 : 14) * s;
-  if (pestanaDiario === "secretos") {
-    FRASES.secretos.forEach((sec, i) => {
-      const t = i < secretosVistos ? `${i + 1}. «${sec}»` : `${i + 1}. ???`;
-      const n = textoLargo(t, h.x + 22 * s, yy, h.ancho - 44 * s, tam, i < secretosVistos ? "#2b1d10" : "#8a7050");
-      yy += n * tam * 1.3 + 5 * s;
-    });
-    texto("Cuando el vaquero te gana una mano, te cuenta un secreto", W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false, h.ancho - 20 * s);
-  } else {
-    OBJETOS.forEach((o) => {
-      const tiene = (stats.objetos || {})[o.id];
-      if (tiene) dibujarObjeto(o.id, h.x + 38 * s, yy + 8 * s, 1.1);
-      texto(tiene ? o.nombre : "???", h.x + 66 * s, yy, 16 * s, tiene ? "#2b1d10" : "#8a7050", "left", true, h.ancho - 90 * s);
-      const n = tiene ? textoLargo(o.desc, h.x + 66 * s, yy + 20 * s, h.ancho - 90 * s, 13 * s, "#4a3520") : 0;
-      yy += 30 * s + n * 13 * s * 1.3;
-    });
-    texto("A veces aparecen cosas en la habitación. Fíjate bien y tócalas.", W / 2, h.y + h.alto - 18 * s, 13 * s, "#6a5030", "center", false, h.ancho - 20 * s);
-  }
-}
-
 // Logros: conseguidos (con marca) y por conseguir, repartidos en paginas
 function dibujarLogros() {
   const h = hojaPapel("LOGROS");
@@ -105,7 +80,7 @@ function dibujarLogros() {
 function dibujarOpciones() {
   const h = hojaPapel("OPCIONES", false);
   const o = stats.opciones;
-  const paso = Math.min(52 * s, (h.alto - 160 * s) / 9);
+  const paso = Math.min(52 * s, (h.alto - 160 * s) / 12);
   const fila = (i, etiqueta, valor, menos, mas) => {
     const yy = h.y + 76 * s + i * paso;
     const derecha = h.x + h.ancho - 20 * s;
@@ -135,6 +110,14 @@ function dibujarOpciones() {
   carta(null, h.x + h.ancho - 250 * s, yd - 18 * s, 25 * s, 36 * s, false);
   const cambiarDispositivo = () => { o.dispositivo = movil() ? "pc" : "movil"; };
   fila(8, "Dispositivo", movil() ? "Móvil" : "Ordenador", cambiarDispositivo, cambiarDispositivo);
+  // Tu personaje (sale en tu marcador y en el cartel de SE BUSCA del modo historia)
+  const ids = Object.keys(PERSONAJES), ip = ids.indexOf(personajeId());
+  const yp = fila(9, "Tu personaje", PERSONAJES[ids[ip]].nombre, () => { o.personaje = ids[(ip + ids.length - 1) % ids.length]; }, () => { o.personaje = ids[(ip + 1) % ids.length]; });
+  caraPersonaje(ids[ip], h.x + h.ancho - 240 * s, yp + 2 * s, 9 * s, "#3a2410");
+  // Tu cumpleanos: ese dia Jeremias te felicita
+  fila(10, "Cumpleaños: día", o.cumpleDia ? String(o.cumpleDia) : "—", () => { o.cumpleDia = o.cumpleDia > 1 ? o.cumpleDia - 1 : 31; }, () => { o.cumpleDia = (o.cumpleDia || 0) % 31 + 1; });
+  const mes = typeof o.cumpleMes === "number" ? o.cumpleMes : -1;
+  fila(11, "Cumpleaños: mes", mes >= 0 ? MESES[mes] : "—", () => { o.cumpleMes = mes > 0 ? mes - 1 : 11; }, () => { o.cumpleMes = (mes + 1) % 12; });
   boton("Listo", W / 2 - 70 * s, h.y + h.alto - 56 * s, 140 * s, 40 * s, () => { panel = null; });
 }
 
@@ -155,7 +138,7 @@ function dibujarRecords() {
   linea("Mejor racha de victorias", `${stats.mejorRacha || 0}  (ahora: ${stats.racha || 0})`);
   yy += 6 * s;
   texto("POR JUEGO", W / 2, yy, 13 * s, "#a01515"); yy += tam * 1.6;
-  for (const k of Object.keys(JUEGOS)) {
+  for (const k of JUEGOS_DE_MESA()) {
     const j = (stats.porJuego || {})[k] || { jugadas: 0, ganadas: 0 };
     linea(JUEGOS[k].nombre, j.jugadas ? `${j.ganadas} de ${j.jugadas} (${pct(j.ganadas, j.jugadas)})` : "sin jugar");
   }
@@ -164,6 +147,7 @@ function dibujarRecords() {
   linea("Noches de la historia", `${nochesHechas()} / ${NOCHES.length}`);
   linea("Finales", `${Object.keys(stats.finales).length} / 3${stats.finalSecreto ? " + secreto" : ""}`);
   linea("Secretos · objetos", `${secretosVistos}/${FRASES.secretos.length} · ${objetosEncontrados()}/${OBJETOS.length}`);
+  linea("Cromos · cosas del espejo", `${cromosTengo()}/${CROMOS.length} · ${rarezasVistas()}/${RAREZAS.length}`);
   linea("Noches en el sótano (visitas)", `${memoria().visitas}`);
   texto(`${toca(true)} para cerrar`, W / 2, h.y + h.alto - 16 * s, 12 * s, "#6a5030", "center", false);
 }

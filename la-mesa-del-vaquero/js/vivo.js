@@ -66,10 +66,11 @@ const FRASES_MADRUGADA = [
 let relojMadrugada = 25;
 
 // ---------- SUCESOS: cosas que pasan en mitad de la partida ----------
-let suceso = null;       // { tipo: "apagon" | "llaman" | "pasos", t, dur }
+let suceso = null;       // { tipo: "apagon" | "llaman" | "pasos" | "rata" | "lampara" | "tormenta", t, dur }
 let relojSuceso = 45;
 function empezarSuceso(tipo) {
-  suceso = { tipo, t: tiempoTotal, dur: tipo === "apagon" ? 7 : 4 };
+  suceso = { tipo, t: tiempoTotal, dur: { apagon: 7, rata: 3.4, lampara: 1.7, tormenta: 26 }[tipo] || 4 };
+  empezarSucesoNuevo(tipo);   // la rata, la lampara y la tormenta (ambiente.js)
   if (tipo === "apagon") {
     sonido("apagon");
     despues(1.5, () => comentar(azar(["No te muevas. Ya volverá.", "Sigue jugando. Yo te veo perfectamente.", "Cuando se apaga, alguien escucha."])));
@@ -157,7 +158,10 @@ function dibujarPregunta() {
 let gesto = null;          // { tipo: "risa" | "sorpresa" | "furia", t }
 function ponerGesto(tipo) {
   gesto = { tipo, t: tiempoTotal };
+  // Si hay una grabacion de esa reaccion (risa de verdad, "¡¿Qué?!"...), suena; si no, el sonido de siempre
+  if (vozReaccion(tipo)) return;
   if (tipo === "risa") sonido("risa");
+  if (tipo === "sorpresa") sonido("sorpresa");
 }
 const gestoActual = () => (gesto && tiempoTotal - gesto.t < 1.8 ? gesto.tipo : null);
 // Dibuja los ojos y la boca del gesto (sustituye a la cara normal). cx, hy = centro de la cara.
@@ -224,6 +228,7 @@ function encontrarObjeto() {
   objetoMesa = null;
   if (!stats.objetos) stats.objetos = {};
   stats.objetos[o.id] = true; guardarStats();
+  ganarCromo(o.id, true);   // cada objeto es tambien un cromo (modos.js); el cartel ya lo ensena el objeto
   objetoVisto = { o, t: tiempoTotal };
   sonido("hallazgo");
   if (objetosEncontrados() >= OBJETOS.length) conseguirLogro("coleccionista");
@@ -253,7 +258,7 @@ function dibujarObjetoVisto() {
   dibujarObjeto(objetoVisto.o.id, W / 2, y + 58 * s, 1.6);
   texto(objetoVisto.o.nombre, W / 2, y + 96 * s, 20 * s, "#2b1d10", "center", true, w - 30 * s);
   textoLargo(objetoVisto.o.desc, W / 2, y + 124 * s, w - 40 * s, 14 * s, "#4a3520", "center");
-  texto(`Guardado en el Diario (${objetosEncontrados()}/${OBJETOS.length})`, W / 2, y + h - 14 * s, 12 * s, "#6a5030", "center", false);
+  texto(`Nuevo cromo para tu colección (${objetosEncontrados()}/${OBJETOS.length} objetos)`, W / 2, y + h - 14 * s, 12 * s, "#6a5030", "center", false);
   ctx.restore();
   zonas.push({ x: 0, y: 0, w: W, h: H, accion: () => { objetoVisto = null; } });
 }
@@ -303,18 +308,34 @@ function notaArmonica(freq, dur, vol) {
   o.connect(f); f.connect(g); g.connect(audio.maestro);
   o.start(t); vib.start(t); o.stop(t + dur); vib.stop(t + dur);
 }
+// En la mesa la musica cambia segun como va la partida:
+//  "ganas" = melodia normal y flojita · "pierdes" = mas grave y lenta · "tension" (alguien a 1 vida) = rapida, solo graves
+//  "loco" = desafinada
+function estadoMusica() {
+  if (escena !== "mesa") return "menu";
+  const p = partida;
+  if (!p || p.terminada || p.fase === "moneda") return null;
+  if (humor() === "loco") return "loco";
+  if (p.vidas.j === 1 || p.vidas.v === 1) return "tension";
+  return p.vidas.j >= p.vidas.v ? "ganas" : "pierdes";
+}
 function actualizarMusica(dt) {
-  const suena = stats.opciones.musica !== false && audio && !silencio &&
-    ((escena === "menu" && introMenuHecha) || escena === "noche" || escena === "creditos");
+  const enMesa = escena === "mesa";
+  const suena = stats.opciones.musica !== false && audio && !silencio && !trailer &&
+    ((escena === "menu" && introMenuHecha) || escena === "noche" || escena === "creditos" || (enMesa && estadoMusica()));
   if (!suena) { musica.reloj = 0; return; }
+  const est = estadoMusica();
+  const tempo = est === "tension" ? 0.2 : est === "pierdes" ? 0.4 : TEMPO;
   musica.reloj -= dt;
   if (musica.reloj > 0) return;
-  musica.reloj = TEMPO;
+  musica.reloj = tempo;
   try {
     audio.maestro.gain.value = stats.opciones.volumen;
     const i = musica.paso % MELODIA.length;
-    if (MELODIA[i]) notaArmonica(N[MELODIA[i]], TEMPO * 1.8, 0.035);
-    if (i % 8 === 0) tono(N[BAJO[(i / 8) % BAJO.length]], TEMPO * 6, 0.06, "triangle");
+    const tono0 = est === "pierdes" ? 0.75 : est === "loco" ? 0.94 + Math.random() * 0.1 : 1;   // mas grave / desafinada
+    const vol = enMesa ? 0.016 : 0.035;   // en la mesa, muy bajita (que no tape a Jeremias)
+    if (MELODIA[i] && est !== "tension" && (!enMesa || i % 2 === 0)) notaArmonica(N[MELODIA[i]] * tono0, tempo * 1.8, vol);
+    if (i % (est === "tension" ? 2 : 8) === 0) tono(N[BAJO[Math.floor(i / 8) % BAJO.length]] * tono0, tempo * (est === "tension" ? 1.5 : 6), enMesa ? 0.04 : 0.06, "triangle");
   } catch (e) {}
   musica.paso++;
 }
@@ -327,7 +348,7 @@ function actualizarVivo(dt) {
   if (escena !== "mesa" || !enJuego() || dialogo || pregunta || cartelMesa || partida.fase === "moneda") return;
   // Sucesos cada 50-90 segundos
   relojSuceso -= dt;
-  if (relojSuceso <= 0 && !suceso) { relojSuceso = 50 + Math.random() * 40; empezarSuceso(azar(["apagon", "llaman", "pasos"])); }
+  if (relojSuceso <= 0 && !suceso) { relojSuceso = 40 + Math.random() * 35; empezarSuceso(azar(["apagon", "llaman", "pasos", "rata", "rata", "lampara", "lampara", "tormenta"])); }
   // De madrugada, frases raras de vez en cuando
   if (madrugada()) {
     relojMadrugada -= dt;
@@ -338,4 +359,5 @@ function actualizarVivo(dt) {
 function reiniciarVivo() {
   suceso = null; relojSuceso = 45 + Math.random() * 20;
   pregunta = null; gesto = null; objetoVisto = null; esperaPuerta = 0;
+  reiniciarGestos(); reiniciarAmbiente();
 }

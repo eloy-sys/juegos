@@ -30,6 +30,8 @@ function dibujarHabitacion() {
 
   const cartel = posCartel();
   dibujarCartel(cartel.x, cartel.y, luz);
+  dibujarReloj(luz);    // reloj de pared con la hora del juego (ambiente.js)
+  dibujarEspejoPared(luz);   // el espejo de las cosas raras
 
   // La puerta al fondo a la derecha (se abre al final bueno)
   const pos = posPuerta();
@@ -91,6 +93,8 @@ function dibujarHabitacion() {
   if (girando) dibujarSillaVacia(W / 2);   // Noche 6, antes del giro: la silla de Jeremias esta vacia (ahora te sientas tu enfrente)
   else dibujarVaquero();
   dibujarMesa(luz);
+  dibujarRata();                  // Bartolo cruza la mesa (ambiente.js)
+  dibujarOscuridadPesadilla();    // en Pesadilla, todo mas oscuro
 }
 
 // Cartel viejo de "SE BUSCA" clavado en la pared (pista de la historia)
@@ -102,15 +106,20 @@ function dibujarCartel(x, y, luz) {
   ctx.fillStyle = "#b89a68"; ctx.fillRect(x, y, w, h);
   ctx.fillStyle = "rgba(60,35,10,0.35)"; ctx.fillRect(x + w * 0.7, y + h * 0.8, w * 0.3, h * 0.2);   // esquina manchada
   texto("SE BUSCA", x + w / 2, y + 14 * s, 13 * s, "#3a2410");
-  // Retrato: cara redonda, sombrero y paja
+  // Retrato: cara redonda, sombrero y pipa
+  // En el modo historia, noche a noche, la cara de Jeremias se va convirtiendo en la tuya
   const cx = x + w / 2, cy = y + 50 * s;
+  const k = progresoCartel();
+  ctx.save(); ctx.globalAlpha *= 1 - k;
   ctx.strokeStyle = "#3a2410"; ctx.lineWidth = 1.5 * s;
   ctx.beginPath(); ctx.arc(cx, cy, 13 * s, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx - 22 * s, cy - 10 * s); ctx.lineTo(cx + 22 * s, cy - 10 * s); ctx.moveTo(cx - 11 * s, cy - 10 * s); ctx.lineTo(cx - 10 * s, cy - 24 * s); ctx.lineTo(cx + 10 * s, cy - 24 * s); ctx.lineTo(cx + 11 * s, cy - 10 * s);
   ctx.moveTo(cx + 3 * s, cy + 6 * s); ctx.lineTo(cx + 18 * s, cy + 2 * s); ctx.stroke();
-  texto("J. CUERVO", cx, y + 80 * s, 11 * s, "#3a2410");
+  ctx.restore();
+  if (k > 0) { ctx.save(); ctx.globalAlpha *= k; caraPersonaje(personajeId(), cx, cy, 12 * s, "#3a2410"); ctx.restore(); }
+  texto(k < 0.3 ? "J. CUERVO" : k < 0.7 ? "J. C·····" : PERSONAJES[personajeId()].cartel, cx, y + 80 * s, 11 * s, "#3a2410", "center", true, w - 8 * s);
   texto("VIVO O MUERTO", cx, y + 95 * s, 8 * s, "#3a2410");
-  texto("$500 · 1887", cx, y + 108 * s, 9 * s, "#5a1a10");
+  texto(k < 0.7 ? "$500 · 1887" : "$500 · HOY", cx, y + 108 * s, 9 * s, "#5a1a10");
   ctx.fillStyle = "#555"; ctx.beginPath(); ctx.arc(cx, y + 4 * s, 2.5 * s, 0, Math.PI * 2); ctx.fill();   // clavo
   ctx.restore();
 }

@@ -23,7 +23,7 @@ function limpiarParaVoz(t) {
 // si cambias una frase, su clave cambia y se queda muda hasta que la grabes otra vez.
 function personajeVoz() {
   const rv = rivalActual();
-  return rv ? (rv.nombre === "Clementine" ? "clementine" : "forastero") : "jeremias";
+  return rv ? rv.voz || "forastero" : "jeremias";
 }
 function claveVoz(personaje, frase) {
   const t = limpiarParaVoz(frase);
@@ -69,6 +69,21 @@ function decirEnVoz(frase) {
   audioVoz.play().catch(() => {});
 }
 
+// Reacciones cortas grabadas (risa, sorpresa, furia...): archivos "jeremias-r-risa-1.mp3", "jeremias-r-risa-2.mp3"...
+// Suenan sin texto. Si no hay ninguna grabada de ese tipo, devuelve false (y suena el sonido de siempre).
+let audioReaccion = null;
+function vozReaccion(tipo) {
+  if (silencio || !stats.opciones.voces || stats.opciones.volumen <= 0 || vozHablando() || trailer || typeof VOCES_GRABADAS === "undefined") return false;
+  const prefijo = `${personajeVoz()}-r-${tipo}-`;
+  const lista = Object.keys(VOCES_GRABADAS).filter((k) => k.startsWith(prefijo));
+  if (!lista.length) return false;
+  audioReaccion = new Audio(`audio/voces/${azar(lista)}.mp3`);
+  const cadena = crearCadenaVoz();
+  if (cadena) { try { audio.createMediaElementSource(audioReaccion).connect(cadena.entrada); } catch (e) { audioReaccion.volume = stats.opciones.volumen; } }
+  else audioReaccion.volume = stats.opciones.volumen;
+  audioReaccion.play().catch(() => {});
+  return true;
+}
 // ¿Esta hablando ahora mismo una grabacion?
 const vozHablando = () => !!(audioVoz && !audioVoz.paused && !audioVoz.ended);
 // Lo fuerte que habla (0 = callado, 1 = gritando): para abrir la boca
