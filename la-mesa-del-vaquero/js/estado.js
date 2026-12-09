@@ -23,7 +23,7 @@ try { secretosVistos = Number(localStorage.getItem("vaquero_secretos")) || 0; } 
 let stats = { ganadas: 0, perdidas: 0, finales: {}, logros: {}, mentirasPilladas: 0, clics: {}, opciones: {} };
 try { Object.assign(stats, JSON.parse(localStorage.getItem("vaquero_stats") || "{}")); } catch (e) {}
 // Opciones con sus valores por defecto (si no habia nada guardado)
-stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null, musica: true, letra: 1, palos: "clasicos" }, stats.opciones || {});
+stats.opciones = Object.assign({ volumen: 0.8, texto: 1, temblor: true, dorso: "rojo", dispositivo: null, musica: true, voces: true, letra: 1, palos: "clasicos" }, stats.opciones || {});
 stats.logros = stats.logros || {}; stats.clics = stats.clics || {}; stats.finales = stats.finales || {};
 function guardarStats() { if (typeof trailer !== "undefined" && trailer) return; try { localStorage.setItem("vaquero_stats", JSON.stringify(stats)); } catch (e) {} }
 

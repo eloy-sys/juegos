@@ -105,7 +105,7 @@ function dibujarLogros() {
 function dibujarOpciones() {
   const h = hojaPapel("OPCIONES", false);
   const o = stats.opciones;
-  const paso = Math.min(52 * s, (h.alto - 160 * s) / 8);
+  const paso = Math.min(52 * s, (h.alto - 160 * s) / 9);
   const fila = (i, etiqueta, valor, menos, mas) => {
     const yy = h.y + 76 * s + i * paso;
     const derecha = h.x + h.ancho - 20 * s;
@@ -118,21 +118,25 @@ function dibujarOpciones() {
   const siNo = (clave) => [o[clave] ? "Sí" : "No", () => { o[clave] = !o[clave]; }, () => { o[clave] = !o[clave]; }];
   fila(0, "Volumen", `${Math.round(o.volumen * 100)}%`, () => { o.volumen = Math.max(0, +(o.volumen - 0.1).toFixed(1)); }, () => { o.volumen = Math.min(1, +(o.volumen + 0.1).toFixed(1)); });
   fila(1, "Música", ...siNo("musica"));
+  const VOCES_OP = [true, "grabadas", false], nombresVoces = ["Todas", "Solo grabadas", "No"];
+  const ivz = Math.max(0, VOCES_OP.indexOf(o.voces));
+  const cambiarVoces = (d) => () => { o.voces = VOCES_OP[(ivz + d + 3) % 3]; callarVoces(); };
+  fila(2, "Voces", nombresVoces[ivz], cambiarVoces(-1), cambiarVoces(1));
   const velocidades = [0.5, 1, 2], nombresVel = ["Lenta", "Normal", "Rápida"];
   const iv = Math.max(0, velocidades.indexOf(o.texto));
-  fila(2, "Velocidad del texto", nombresVel[iv], () => { o.texto = velocidades[Math.max(0, iv - 1)]; }, () => { o.texto = velocidades[Math.min(2, iv + 1)]; });
+  fila(3, "Velocidad del texto", nombresVel[iv], () => { o.texto = velocidades[Math.max(0, iv - 1)]; }, () => { o.texto = velocidades[Math.min(2, iv + 1)]; });
   const cambiarLetra = () => { o.letra = o.letra > 1 ? 1 : 1.15; };
-  fila(3, "Texto grande", o.letra > 1 ? "Sí" : "No", cambiarLetra, cambiarLetra);
+  fila(4, "Texto grande", o.letra > 1 ? "Sí" : "No", cambiarLetra, cambiarLetra);
   const cambiarPalos = () => { o.palos = o.palos === "colores" ? "clasicos" : "colores"; };
-  fila(4, "Palos de 4 colores", o.palos === "colores" ? "Sí" : "No", cambiarPalos, cambiarPalos);
-  fila(5, "Temblor de pantalla", ...siNo("temblor"));
+  fila(5, "Palos de 4 colores", o.palos === "colores" ? "Sí" : "No", cambiarPalos, cambiarPalos);
+  fila(6, "Temblor de pantalla", ...siNo("temblor"));
   // Dorso: solo los desbloqueados, con una cartita de muestra al lado
   const libres = Object.keys(DORSOS).filter((k) => !DORSOS[k].logro || stats.logros[DORSOS[k].logro]);
   const id = Math.max(0, libres.indexOf(o.dorso));
-  const yd = fila(6, `Dorso (${libres.length}/${Object.keys(DORSOS).length})`, DORSOS[libres[id]].nombre, () => { o.dorso = libres[(id - 1 + libres.length) % libres.length]; }, () => { o.dorso = libres[(id + 1) % libres.length]; });
+  const yd = fila(7, `Dorso (${libres.length}/${Object.keys(DORSOS).length})`, DORSOS[libres[id]].nombre, () => { o.dorso = libres[(id - 1 + libres.length) % libres.length]; }, () => { o.dorso = libres[(id + 1) % libres.length]; });
   carta(null, h.x + h.ancho - 250 * s, yd - 18 * s, 25 * s, 36 * s, false);
   const cambiarDispositivo = () => { o.dispositivo = movil() ? "pc" : "movil"; };
-  fila(7, "Dispositivo", movil() ? "Móvil" : "Ordenador", cambiarDispositivo, cambiarDispositivo);
+  fila(8, "Dispositivo", movil() ? "Móvil" : "Ordenador", cambiarDispositivo, cambiarDispositivo);
   boton("Listo", W / 2 - 70 * s, h.y + h.alto - 56 * s, 140 * s, 40 * s, () => { panel = null; });
 }
 

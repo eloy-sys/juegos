@@ -41,7 +41,7 @@ function procesarClic(e) {
 }
 window.addEventListener("keydown", (e) => {
   iniciarAudio();
-  if (e.key === "m" || e.key === "M") { silencio = !silencio; return; }
+  if (e.key === "m" || e.key === "M") { silencio = !silencio; if (silencio) callarVoces(); return; }
   if (e.key === "f" || e.key === "F") { cambiarPantallaCompleta(); return; }
   if (e.key === "Escape") {   // Esc en la mesa: pregunta si quieres volver al menu (Esc otra vez = no)
     if (escena === "mesa") verSalir = !verSalir;

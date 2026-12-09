@@ -301,7 +301,7 @@ function dibujarIconos() {
   if (vertical && enPartida) lista.push(["reglas", () => { verReglas = true; }]);
   if (escena === "mesa" && !verSalir) lista.push(["menu", () => { verSalir = true; }]);   // en el movil no hay tecla Esc
   if (document.fullscreenEnabled) lista.push(["pantalla", cambiarPantallaCompleta]);    // el iPhone no deja: ni se ensena
-  lista.push(["sonido", () => { silencio = !silencio; }]);
+  lista.push(["sonido", () => { silencio = !silencio; if (silencio) callarVoces(); }]);
   const total = lista.length * tam + (lista.length - 1) * hueco;
   let x, y;
   if (!vertical) { x = W - total - 10 * s; y = H - tam - 10 * s; }
