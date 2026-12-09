@@ -156,6 +156,7 @@ const CREDITOS = [
   ["Idea, historia y diseño", 16], ["Eloy", 24], ["", 20],
   ["Programación", 16], ["Eloy y Claude", 24], ["", 20],
   ["Jeremías Cuervo", 16], ["como él mismo", 24], ["", 20],
+  ["Voces", 16], ["Diseñadas por Eloy", 24], ["Creadas con ElevenLabs", 18], ["", 20],
   ["Pruebas", 16], ["Los amigos que se sentaron en la silla", 22], ["", 40],
   ["Gracias por jugar.", 26], ["", 20],
   ["...Vuelve pronto, forastero.", 20],
