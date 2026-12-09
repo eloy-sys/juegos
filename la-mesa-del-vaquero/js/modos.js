@@ -361,7 +361,7 @@ const tamborAbierto = () => requisitosTambor().every((r) => r.ok);
 function dibujarPanelTambor() {
   const h = hojaPapel("EL TAMBOR", false);
   let y = h.y + 70 * s;
-  y += 20 * s * textoLargo("Un revólver. Seis huecos. Balas de verdad y balas de fogueo. Jeremías guarda este juego para quien lo ha hecho todo.", W / 2, y, h.ancho - 50 * s, 14.5 * s, "#2b1d10", "center") + 14 * s;
+  y += 20 * s * textoLargo("Un revólver. Balas de verdad y balas de fogueo. Tres tandas y nueve objetos. Jeremías guarda este juego para quien lo ha hecho todo.", W / 2, y, h.ancho - 50 * s, 14.5 * s, "#2b1d10", "center") + 14 * s;
   requisitosTambor().forEach((r) => {
     texto(r.ok ? "✓" : "✗", h.x + 30 * s, y, 18 * s, r.ok ? "#2f5d34" : "#a01515");
     y += 21 * s * textoLargo(r.t, h.x + 50 * s, y - 8 * s, h.ancho - 80 * s, 14 * s, r.ok ? "#2b1d10" : "#6a5530") + 10 * s;

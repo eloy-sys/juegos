@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.20
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.21
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -168,10 +168,10 @@ const REGLAS = {
     "Jeremías tiene buena memoria... en Pesadilla, casi perfecta.",
   ],
   tambor: [
-    "Un revólver con varias balas: unas DE VERDAD y otras DE FOGUEO (no hacen nada). Al empezar cada ronda ves cuántas hay de cada.",
-    "En tu turno apuntas a Jeremías o a ti. De verdad = quien recibe pierde una vida.",
-    "Si te apuntas a ti y es de fogueo, ¡vuelves a tirar! Si apuntas a Jeremías y es de fogueo, le toca a él.",
-    "Objetos (2 por ronda): LUPA (ves la siguiente bala), WHISKY (+1 vida), MONEDA (sacas la siguiente bala sin disparar).",
+    "Un revólver con balas DE VERDAD y DE FOGUEO. Al cargar, Jeremías te las enseña un momento: luego tienes que acordarte (los casquillos sí se ven).",
+    "En tu turno apuntas a Jeremías o a ti. De verdad = quien recibe pierde una vida. Si te apuntas a ti y es de fogueo, ¡vuelves a tirar!",
+    "TRES TANDAS: 2 vidas sin objetos; 4 vidas y 2 objetos por carga; 5 vidas y 4 objetos por carga. En la tercera, a 2 vidas ya no hay cura. Pierdes una tanda = pierdes.",
+    "Objetos: LUPA (ves la bala), WHISKY (+1 vida), SACUDIR (sale la bala sin disparar), LAZO (pierde su turno), PÓLVORA (quita 2), CARTA (te dice una bala que viene), TRUCO (cambia la bala), MANO LARGA (robas un objeto), ELIXIR (+2 o -1).",
   ],
   // (las explicaciones del vaquero la primera vez que juegas a cada juego estan en EXPLICACION, mas abajo)
   // Cosas que valen para todos los juegos
@@ -226,8 +226,9 @@ const EXPLICACION = {
   ],
   tambor: [
     "Lo has hecho todo, forastero. Te has ganado mi juego secreto: El Tambor.",
-    "Cargo el revólver con balas de verdad y de fogueo. Tú ves cuántas hay de cada, pero no en qué orden.",
+    "Cargo el revólver con balas de verdad y de fogueo. Te enseño cuántas hay de cada... y luego las mezclo.",
     "En tu turno, me apuntas a mí o te apuntas a ti. Si te apuntas y es de fogueo, vuelves a tirar.",
+    "Tres tandas. Cada una con más vidas y más objetos. Si pierdes una sola, se acabó.",
     "Sin sangre, que esto es un juego. Pero duele igual.",
   ],
 };

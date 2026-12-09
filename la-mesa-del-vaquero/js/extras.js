@@ -96,7 +96,7 @@ function dibujarExtras() {
     { t: `La familia Cuervo${familiaCompleta() ? "  ✓" : ""}`, sub: `Clementine, Elías, Abigail y Josiah. Ganas a uno y sale el siguiente (${FAMILIA.filter((f) => familiaVencida(f.id)).length}/${FAMILIA.length})`, accion: () => { panel = "familia"; } },
     { t: `El Torneo${stats.logros.torneo ? "  ✓" : ""}`, sub: `Todos los juegos seguidos. Gana 4 y eres el campeón · Récord: ${stats.mejorTorneo || 0}`, accion: () => empezarModo({ tipo: "torneo", i: 0, ganadas: 0 }) },
     { t: `Encuesta del forastero${stats.encuesta && stats.encuesta.hecha ? "  ✓" : ""}`, sub: "Cinco preguntas sobre el juego. Es un requisito para El Tambor.", accion: () => { panel = "encuesta"; encuestaPaso = 0; } },
-    { t: tamborAbierto() ? `El Tambor${stats.logros.ruleta ? "  ✓" : ""}` : "El Tambor  🔒", sub: tamborAbierto() ? "Un revólver. Balas de verdad y de fogueo." : `Juego secreto · Requisitos: ${requisitosTambor().filter((r) => r.ok).length}/5`, accion: () => { panel = "tambor"; } },
+    { t: tamborAbierto() ? `El Tambor${stats.logros.ruleta ? "  ✓" : ""}` : "El Tambor  🔒", sub: tamborAbierto() ? "Un revólver, balas de verdad y de fogueo. Tres tandas." : `Juego secreto · Requisitos: ${requisitosTambor().filter((r) => r.ok).length}/5`, accion: () => { panel = "tambor"; } },
   ];
   const alto = Math.min((vertical ? 60 : 52) * s, (h.alto - 170 * s) / lista.length - 8 * s), hueco = 8 * s, bw = h.ancho - 40 * s;
   lista.forEach((o, i) => boton(o.t, h.x + 20 * s, h.y + 66 * s + i * (alto + hueco), bw, alto, o.accion, true, o.sub));
@@ -135,7 +135,7 @@ function empezarModo(m) {
     modo.lista = JUEGOS_DE_MESA().filter((k) => !juegoBloqueado(k));
     decir(["El Torneo del Cuervo. Todos mis juegos, uno detrás de otro.", `Son ${modo.lista.length}. Si me ganas ${Math.ceil(modo.lista.length / 2 + 0.01)}, eres el campeón de El Último Trago.`, "Dos vidas por juego. Sin descanso."], siguienteTorneo);
   } else if (m.tipo === "tambor") {
-    explicarAntes("tambor", () => empezarPartida("tambor", "normal", { vidasJ: 3, vidasV: 3, sinTienda: true, cartel: { arriba: "EL JUEGO SECRETO", nombre: "EL TAMBOR", abajo: "Balas de verdad y de fogueo" } }));
+    explicarAntes("tambor", () => empezarPartida("tambor", "normal", { vidasJ: TANDAS[0].vidas, vidasV: TANDAS[0].vidas, sinTienda: true, cartel: { arriba: "EL JUEGO SECRETO", nombre: "EL TAMBOR", abajo: "Tanda 1 de 3 · balas de verdad y de fogueo" } }));
   } else if (m.tipo === "noche6") {
     // Primero la camara da la vuelta a la mesa; el forastero despierta; y entonces habla
     modo.giroT = tiempoTotal + 0.5;
