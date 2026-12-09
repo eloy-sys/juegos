@@ -1,5 +1,5 @@
 // =====================================================================
-//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.17
+//  EL ÚLTIMO TRAGO (antes "La Mesa del Vaquero") — Eloy Studios — v0.18
 //  Juego de cartas contra un vaquero stickman. Se juega con raton o tocando la pantalla.
 //  Cada fotograma: actualizar() y dibujar(). "escena" dice en que parte estamos.
 //  El codigo esta repartido en varios archivos: mira index.html para ver cual es cual.
@@ -91,7 +91,7 @@ const FRASES = {
 };
 
 const JUEGOS = {
-  veintiuno: { nombre: "El Veintiuno",    desc: "Acércate a 21 sin pasarte. Con triunfos." },
+  veintiuno: { nombre: "El Veintiuno",    desc: "Acércate a 21 sin pasarte. Como el de verdad." },
   duelo:   { nombre: "Duelo al Sol",      desc: "Carta boca abajo, apuesta y revela. Gana la más alta." },
   maldita: { nombre: "La Baraja Maldita", desc: "Roba cartas sin sacar la calavera." },
   mentiroso: { nombre: "El Mentiroso",    desc: "Echa cartas y di que son de la mesa... o miente." },
@@ -116,11 +116,11 @@ const LEYENDA = [
 const REGLAS = {
   comun: "Las vidas dependen de la dificultad. Cada uno empieza con 4 fichas: si te quedas sin fichas, pierdes una vida. Al empezar, una moneda decide quién empieza; después os vais turnando.",
   veintiuno: [
-    "Quien empieza apuesta de 1 a 3 fichas. Cada uno recibe 2 cartas: la primera, ESCONDIDA (el otro no la ve).",
+    "Quien empieza apuesta de 1 a 3 fichas ANTES de ver las cartas. Cada uno recibe 2 cartas: la primera, ESCONDIDA (el otro no la ve).",
     "Las figuras (J, Q, K) valen 10. El As vale 11, o 1 si con 11 te pasas.",
-    "Por turnos: PEDIR una carta, PLANTARSE, o DOBLAR (con 2 cartas: doblas la apuesta, coges una y te plantas).",
+    "Por turnos: PEDIR una carta o PLANTARSE. Pides las que quieras hasta que te plantes.",
     "Cuando los dos os plantáis, se enseñan: gana quien más se acerque a 21 sin pasarse. As + figura de mano = cobras 1 más.",
-    "TRIUNFOS (1 por mano, hasta 3; no gastan el turno): Herradura (robas la mejor carta), Lazo (le quitas su última carta), Vuelta (devuelves la tuya), Bala (el otro coge una), Catalejo (ves su carta escondida), Plata (apuesta +1).",
+    "En Normal y Pesadilla, Jeremías saca cartas de la manga. Si ves un brillo en su manga, ¡tócale! (En Pesadilla casi no se ve.)",
   ],
   duelo: [
     "Tenéis 5 cartas del As (1) al 10.",
@@ -139,11 +139,11 @@ const REGLAS = {
     "Dicen que, cuando arriba hay una calavera, al vaquero se le nota...",
   ],
   mentiroso: [
-    "Baraja de 26: 6 Ases, 6 Reyes, 6 Reinas, 6 Jotas y 2 comodines. 6 cartas cada uno.",
+    "Baraja de 26: 6 Ases, 6 Reyes, 6 Reinas, 6 Jotas y 2 comodines. 8 cartas cada uno. Se juega a UNA ronda, sin fichas y con 1 vida.",
     "En la mesa hay una carta (por ejemplo REYES). Por turnos echas de 1 a 3 cartas boca abajo y dices que son de la mesa... lo sean o no.",
-    "El otro te cree (y le toca a él) o grita ¡MENTIROSO!: si mentiste, te llevas TODO el montón y pagas 1. Si era verdad, se lo lleva él y paga 1.",
+    "El otro te cree (y le toca a él) o grita ¡MENTIROSO!: si mentiste, te llevas TODO el montón. Si era verdad, se lo lleva él.",
     "El COMODÍN vale siempre como la carta de la mesa. Después de cada «¡Mentiroso!» sale otra carta de mesa.",
-    "El primero que se queda sin cartas gana la mano: cobra 2 fichas (3 si el otro tiene 6 o más). Ojo: solo hay 8 cartas buenas. Jeremías las cuenta.",
+    "El primero que se queda sin cartas gana la partida. Ojo: solo hay 8 cartas buenas. Jeremías las cuenta.",
   ],
   poker: [
     "Cada uno tiene 3 cartas. Puedes cambiar las que quieras UNA vez (tócalas y pulsa Cambiar).",
@@ -183,7 +183,6 @@ const EXPLICACION = {
     "El Veintiuno. Escucha bien, que no lo repito.",
     "Dos cartas cada uno, y la primera escondida. Pides o te plantas, por turnos. Quien más se acerque a 21 sin pasarse, gana.",
     "Las figuras valen 10 y el As, 11... o 1 si te conviene.",
-    "Y cada mano te doy un TRIUNFO: herraduras, lazos, balas... Pasa el dedo por encima y sabrás qué hace. Empecemos.",
   ],
   duelo: [
     "Duelo al Sol. Como en la calle principal a mediodía.",

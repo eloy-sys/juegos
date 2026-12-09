@@ -241,7 +241,7 @@ function finModo(ganador) {
       const hechas = m.ronda;
       stats.mejorSuperv = Math.max(stats.mejorSuperv || 0, hechas); guardarStats();
       if (hechas >= 5) conseguirLogro("superviviente");
-      m.vidasJ = partida.vidas.j;
+      if (partida.juego !== "mentiroso") m.vidasJ = partida.vidas.j;   // el Mentiroso se juega a 1 vida: no cuenta
       m.ronda++;
       const trago = hechas % 3 === 0 && m.vidasJ < 3;   // cada 3 rondas, un trago: +1 vida
       if (trago) m.vidasJ++;

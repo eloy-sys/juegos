@@ -2,60 +2,25 @@
 //  VOCES
 //  Lo que los personajes dicen "oficialmente" (el cuadro de dialogo de abajo) se oye en voz alta.
 //  Los comentarios cortos (bocadillos: "Je.", secretos...) NO tienen voz.
-//  Si la frase esta GRABADA (audio/voces, hecha con ElevenLabs) suena la grabacion.
-//  Si no, usa la voz del propio navegador (speechSynthesis), que lee cualquier texto sola.
-//  Cada personaje tiene su tono: Jeremias grave y lento, Clementine (voz de mujer si la hay),
-//  y el forastero de la Noche 6 mas agudo y nervioso.
+//  Solo suenan las frases GRABADAS (audio/voces, hechas con ElevenLabs con la voz de Eloy).
+//  Si una frase no esta grabada, no suena nada (la voz robot del navegador se quito: rompia el ambiente).
+//  - El texto sale al ritmo de la voz (no mas rapido).
+//  - Cuando acaba de hablar, pasa solo a la siguiente frase. Un clic salta a la siguiente.
+//  - La voz pasa por un "eco de sotano" y un filtro de habitacion vieja (Web Audio).
+//  - La boca de Jeremias se abre segun lo fuerte que habla (analizador de volumen).
 // =====================================================================
-const hayVoz = typeof speechSynthesis !== "undefined" && typeof SpeechSynthesisUtterance !== "undefined";
 let vozDicha = null;   // la ultima frase que se ha dicho: { d (el dialogo), i (que frase) }
-let vocesEs = [];      // voces en espanol que tiene este dispositivo
+let audioVoz = null;   // la grabacion que esta sonando
+let finVoz = -99;      // cuando termino de hablar (para pasar sola a la siguiente frase)
+let cadenaVoz = null;  // efectos: filtro + eco + analizador (se crea una vez)
 
-// Nombres de voces de mujer y de hombre conocidas (Windows, Android, iPhone, Mac)
-const VOCES_MUJER = /helena|laura|elvira|m[oó]nica|paulina|luc[ií]a|sabina|marisol|dalia|elena|paloma|carmen|female|mujer|ximena|isabela|esperanza/i;
-const VOCES_HOMBRE = /pablo|[aá]lvaro|jorge|diego|ra[uú]l|enrique|carlos|juan|gonzalo|alonso|manuel|male|hombre|jos[eé]/i;
-
-function cargarVoces() {
-  if (!hayVoz) return;
-  const todas = speechSynthesis.getVoices();
-  vocesEs = todas.filter((v) => /^es/i.test(v.lang));
-  // Primero las de Espana (suenan mas a lo que escribimos)
-  vocesEs.sort((a, b) => (/es[-_]ES/i.test(b.lang) ? 1 : 0) - (/es[-_]ES/i.test(a.lang) ? 1 : 0));
-}
-if (hayVoz) { cargarVoces(); speechSynthesis.onvoiceschanged = cargarVoces; }
-
-// En el iPhone la voz no suena hasta que tocas la pantalla una vez: la "despertamos" en el primer toque
-if (hayVoz) addEventListener("pointerdown", () => {
-  try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) {}
-}, { once: true });
-
-// Quien habla ahora y como suena
-function vozPersonaje() {
-  const rv = rivalActual();
-  const hombre = vocesEs.find((v) => VOCES_HOMBRE.test(v.name)), mujer = vocesEs.find((v) => VOCES_MUJER.test(v.name));
-  if (rv && rv.nombre === "Clementine") return { voz: mujer || vocesEs[0], tono: mujer ? 0.85 : 1.35, velocidad: 0.88 };
-  if (rv) return { voz: hombre || vocesEs[0], tono: 1.15, velocidad: 1.08 };   // el forastero: joven y nervioso
-  return { voz: hombre || vocesEs[0], tono: 0.55, velocidad: 0.82 };          // Jeremias: grave y despacio
-}
-
-// Lo que se lee en voz alta: sin comillas ni simbolos raros. "..." solo, no se dice.
+// Lo que se compara para saber si una frase esta grabada: sin comillas ni simbolos raros.
 function limpiarParaVoz(t) {
   return String(t).replace(/\([^)]*\)/g, "").replace(/[«»"“”*_♥♦♣♠★]/g, "").replace(/\.{3,}|…/g, ", ").trim();
 }
 
-// Retoques para que la voz del navegador no lea raro: "Je" lo deletreaba ("jota e"),
-// las PALABRAS EN MAYUSCULAS tambien, y las comas sueltas hacian pausas extranas.
-function pronunciar(t) {
-  return t.replace(/[A-ZÁÉÍÓÚÑ]{2,}/g, (w) => w.toLowerCase())
-    .replace(/(^|[^a-záéíóúñ])([Jj])e(?![a-záéíóúñ])/g, (m, a, j) => `${a}${j}é`)
-    .replace(/^[\s,]+/, "").replace(/(\s*,\s*)+/g, ", ").replace(/,\s*([.?!])/g, "$1").replace(/\s{2,}/g, " ").trim();
-}
-
-// ---------- GRABACIONES DE VERDAD (hechas con ElevenLabs) ----------
 // Cada frase grabada es un archivo audio/voces/<clave>.mp3. La clave sale del personaje y del TEXTO:
-// si cambias una frase, su clave cambia y vuelve a sonar la voz del navegador hasta que la grabes otra vez.
-// La lista de las que ya estan grabadas esta en js/voces-lista.js (VOCES_GRABADAS).
-let audioVoz = null;   // la grabacion que esta sonando
+// si cambias una frase, su clave cambia y se queda muda hasta que la grabes otra vez.
 function personajeVoz() {
   const rv = rivalActual();
   return rv ? (rv.nombre === "Clementine" ? "clementine" : "forastero") : "jeremias";
@@ -66,40 +31,86 @@ function claveVoz(personaje, frase) {
   for (let i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
   return `${personaje}-${h.toString(36)}`;
 }
+const fraseGrabada = (frase) => typeof VOCES_GRABADAS !== "undefined" && !!VOCES_GRABADAS[claveVoz(personajeVoz(), frase)];
+
+// El "eco de sotano": la voz se mezcla con una copia que rebota (reverberacion) y se le quita un poco de brillo
+function crearCadenaVoz() {
+  if (cadenaVoz || !audio) return cadenaVoz;
+  try {
+    const entrada = audio.createGain();
+    const filtro = audio.createBiquadFilter(); filtro.type = "lowpass"; filtro.frequency.value = 5200;   // habitacion vieja
+    const graves = audio.createBiquadFilter(); graves.type = "highpass"; graves.frequency.value = 90;
+    // Eco: un "impulso" de ruido que se apaga en 1,1 s (asi suena una sala de madera pequena)
+    const eco = audio.createConvolver();
+    const n = Math.floor(audio.sampleRate * 1.1), buf = audio.createBuffer(2, n, audio.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+    eco.buffer = buf;
+    const seco = audio.createGain(); seco.gain.value = 1;
+    const mojado = audio.createGain(); mojado.gain.value = 0.22;
+    const analizador = audio.createAnalyser(); analizador.fftSize = 512;
+    entrada.connect(graves); graves.connect(filtro);
+    filtro.connect(seco); filtro.connect(eco); eco.connect(mojado);
+    seco.connect(analizador); mojado.connect(audio.maestro); seco.connect(audio.maestro);
+    cadenaVoz = { entrada, analizador, datos: new Uint8Array(analizador.fftSize) };
+  } catch (e) { cadenaVoz = null; }
+  return cadenaVoz;
+}
 
 function decirEnVoz(frase) {
   callarVoces();   // corta la frase anterior si aun hablaba
-  const t = limpiarParaVoz(frase);
-  if (!/[a-záéíóúñ]/i.test(t) || silencio || !stats.opciones.voces || stats.opciones.volumen <= 0) return;
-  const clave = claveVoz(personajeVoz(), frase);
-  if (typeof VOCES_GRABADAS !== "undefined" && VOCES_GRABADAS[clave]) {   // ¡esta frase esta grabada!
-    audioVoz = new Audio(`audio/voces/${clave}.mp3`);
-    audioVoz.volume = stats.opciones.volumen;
-    audioVoz.play().catch(() => {});
-    return;
-  }
-  if (!hayVoz || stats.opciones.voces === "grabadas") return;   // "Solo grabadas": las demas, en silencio
-  const u = new SpeechSynthesisUtterance(pronunciar(t));
-  const p = vozPersonaje();
-  if (p.voz) u.voice = p.voz;
-  u.lang = p.voz ? p.voz.lang : "es-ES";
-  u.pitch = p.tono;
-  u.rate = p.velocidad;
-  u.volume = stats.opciones.volumen;
-  speechSynthesis.speak(u);
+  if (silencio || !stats.opciones.voces || stats.opciones.volumen <= 0 || !fraseGrabada(frase)) return;
+  audioVoz = new Audio(`audio/voces/${claveVoz(personajeVoz(), frase)}.mp3`);
+  const cadena = crearCadenaVoz();
+  if (cadena) {   // por los efectos (el volumen lo pone el volumen general del juego)
+    try { audio.createMediaElementSource(audioVoz).connect(cadena.entrada); } catch (e) { audioVoz.volume = stats.opciones.volumen; }
+  } else audioVoz.volume = stats.opciones.volumen;
+  const este = audioVoz;
+  audioVoz.onended = () => { if (audioVoz === este) finVoz = tiempoTotal; };
+  audioVoz.play().catch(() => {});
 }
 
-// Se llama en cada fotograma: cuando sale una frase nueva en el cuadro de dialogo, se dice
+// ¿Esta hablando ahora mismo una grabacion?
+const vozHablando = () => !!(audioVoz && !audioVoz.paused && !audioVoz.ended);
+// Lo fuerte que habla (0 = callado, 1 = gritando): para abrir la boca
+function nivelVoz() {
+  if (!vozHablando() || !cadenaVoz) return vozHablando() ? 0.5 + 0.5 * Math.abs(Math.sin(tiempoTotal * 16)) : 0;
+  cadenaVoz.analizador.getByteTimeDomainData(cadenaVoz.datos);
+  let suma = 0;
+  for (const v of cadenaVoz.datos) suma += (v - 128) * (v - 128);
+  return Math.min(1, Math.sqrt(suma / cadenaVoz.datos.length) / 30);
+}
+
+// Se llama en cada fotograma
 function actualizarVoces() {
   if (typeof trailer !== "undefined" && trailer) return;   // el trailer se graba sin voces
   if (!dialogo) { vozDicha = null; return; }
-  if (vozDicha && vozDicha.d === dialogo && vozDicha.i === dialogo.i) return;
-  vozDicha = { d: dialogo, i: dialogo.i };
-  decirEnVoz(dialogo.frases[dialogo.i]);
+  if (!vozDicha || vozDicha.d !== dialogo || vozDicha.i !== dialogo.i) {   // frase nueva: se dice
+    vozDicha = { d: dialogo, i: dialogo.i, conVoz: false, t: tiempoTotal };
+    finVoz = -99;
+    decirEnVoz(dialogo.frases[dialogo.i]);
+    vozDicha.conVoz = !!audioVoz;
+  }
+  const frase = dialogo.frases[dialogo.i];
+  // Un silencio ("...") en medio de una charla con voz: se queda un momento y pasa solo
+  if (!vozDicha.conVoz) {
+    const hayVoces = stats.opciones.voces && !silencio && dialogo.frases.some(fraseGrabada);
+    if (hayVoces && /^[\s.…]*$/.test(frase) && tiempoTotal - vozDicha.t > 1.3) avanzarDialogo(true);
+    return;
+  }
+  // El texto sale al ritmo de la voz: si lleva la mitad del audio, se ve la mitad de la frase
+  if (audioVoz && !(audioVoz.duration > 0)) dialogo.letras = 0;   // aun no ha cargado: espera a la voz
+  else if (audioVoz && !audioVoz.ended) dialogo.letras = Math.min(frase.length, frase.length * (audioVoz.currentTime / audioVoz.duration) * 1.08);
+  // Acabo de hablar: se ve entera y, tras una pausa (mas larga si termina en "..."), pasa sola
+  if (finVoz > 0) {
+    dialogo.letras = frase.length;
+    const pausa = /(\.\.\.|…)\s*$/.test(frase) ? 1.3 : 0.7;
+    if (tiempoTotal - finVoz > pausa) { finVoz = -99; avanzarDialogo(true); }
+  }
 }
+// ¿La frase de ahora tiene voz? (para que un clic salte directamente a la siguiente)
+const fraseConVoz = () => !!(vozDicha && dialogo && vozDicha.d === dialogo && vozDicha.i === dialogo.i && vozDicha.conVoz);
 
-// Callar (al quitar el sonido o las voces)
+// Callar (al quitar el sonido o las voces, o al saltar la frase)
 function callarVoces() {
-  if (hayVoz) speechSynthesis.cancel();
   if (audioVoz) { audioVoz.pause(); audioVoz = null; }
 }

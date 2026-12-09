@@ -24,7 +24,7 @@ function actualizar(dt) {
     const frase = dialogo.frases[dialogo.i];
     const antes = Math.floor(dialogo.letras);
     dialogo.letras = Math.min(frase.length, dialogo.letras + VELOCIDAD_TEXTO * stats.opciones.texto * dt);
-    const conVoz = stats.opciones.voces && !trailer;   // si habla en voz alta, sin el "tac tac" de las letras
+    const conVoz = fraseConVoz();   // si habla en voz alta, sin el "tac tac" de las letras
     if (!conVoz && Math.floor(dialogo.letras) !== antes && Math.floor(dialogo.letras) % 3 === 0) sonido("letra");
   }
   actualizarVoces();   // la frase nueva del dialogo se dice en voz alta (voces.js)

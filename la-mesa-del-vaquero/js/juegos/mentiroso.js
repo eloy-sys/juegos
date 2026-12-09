@@ -1,17 +1,17 @@
 // =====================================================================
 //  JUEGO 4: EL MENTIROSO (como el de verdad)
-//  Baraja: 6 Ases, 6 Reyes, 6 Reinas, 6 Jotas y 2 comodines (26 cartas). 6 cartas cada uno.
+//  Baraja: 6 Ases, 6 Reyes, 6 Reinas, 6 Jotas y 2 comodines (26 cartas). 8 cartas cada uno.
+//  Se juega a UNA sola ronda, sin fichas y con 1 vida: el primero que se queda sin cartas gana la partida.
 //  En la mesa hay una CARTA (por ejemplo, REYES). Por turnos echas de 1 a 3 cartas boca abajo
 //  y dices "son reyes"... lo sean o no. El otro te cree o grita "¡MENTIROSO!".
-//  - Si te pillan mintiendo: te llevas TODO el monton a la mano y pagas 1 ficha.
-//  - Si acusan y decias la verdad: el que acuso se lleva el monton y paga 1 ficha.
-//  El primero que se queda sin cartas gana la mano y cobra 2 fichas (3 si el otro tiene 6 o mas).
+//  - Si te pillan mintiendo: te llevas TODO el monton a la mano.
+//  - Si acusan y decias la verdad: el que acuso se lleva el monton.
 //  El COMODIN vale siempre como la carta de la mesa.
 // =====================================================================
 const RANGOS_MENTIROSO = ["A", "K", "Q", "J"];
 const NOMBRE_RANGO = { A: "ASES", K: "REYES", Q: "REINAS", J: "JOTAS" };
 const NOMBRE_UNO = { A: "un as", K: "un rey", Q: "una reina", J: "una jota" };
-const COPIAS_MENTIROSO = 6, COMODINES = 2, CARTAS_MANO = 6;
+const COPIAS_MENTIROSO = 6, COMODINES = 2, CARTAS_MANO = 8;
 const BUENAS_TOTAL = COPIAS_MENTIROSO + COMODINES;   // cartas que "valen" en cada ronda (8)
 
 function mazoMentiroso() {
@@ -58,7 +58,7 @@ function turnoMentiroso() {
   const p = partida;
   p.jugada = null;
   if (p.declara === "j") p.fase = "elegirCarta";
-  else { p.fase = "vaqueroDeclara"; despues(PAUSA_VAQUERO + 0.3, vaqueroDeclara); }
+  else { p.fase = "vaqueroDeclara"; despues(PAUSA_VAQUERO * 0.6, vaqueroDeclara); }   // piensa rapido: la partida no se alarga
 }
 
 // ---------- TU TURNO: eliges de 1 a 3 cartas y las echas ----------
@@ -77,7 +77,7 @@ function echarMentiroso() {
   p.elegidas = [];
   echar("j", cartas);
   p.fase = "vaqueroPiensa";
-  despues(PAUSA_VAQUERO + 0.5, vaqueroResponde);
+  despues(PAUSA_VAQUERO * 0.7, vaqueroResponde);
 }
 function echar(quien, cartas) {
   const p = partida;
@@ -202,9 +202,9 @@ function destaparMentiroso(acusa) {
     p.monton = [];
     sonido("carta");
     const texto = mintio
-      ? (declara === "j" ? `Eran ${lista}: ¡te pilla! Te llevas el montón (${n}) y pagas 1.` : `Eran ${lista}: ¡le pillas! Se lleva el montón (${n}) y te paga 1.`)
-      : (acusa === "j" ? `Eran ${lista}: decía la verdad. Te llevas el montón (${n}) y pagas 1.` : `Eran ${lista}: ¡decías la verdad! Se lleva el montón (${n}) y te paga 1.`);
-    pagarMano(pierde, 1, texto);
+      ? (declara === "j" ? `Eran ${lista}: ¡te pilla! Te llevas el montón (${n}).` : `Eran ${lista}: ¡le pillas! Se lleva el montón (${n}).`)
+      : (acusa === "j" ? `Eran ${lista}: decía la verdad. Te llevas el montón (${n}).` : `Eran ${lista}: ¡decías la verdad! Se lleva el montón (${n}).`);
+    avisar(texto);   // aqui no hay fichas: el castigo es llevarte el monton
     reaccionar(otro(pierde));
     if (!enJuego()) return;
     // Si el que echo sus ultimas cartas decia la verdad, gana la mano
@@ -225,10 +225,9 @@ function ganaManoMentiroso(quien) {
   const p = partida;
   if (!enJuego()) return;
   p.fase = "finMano";
-  const resto = p.manos[otro(quien)].length, n = resto >= 6 ? 3 : 2;
-  pagarMano(otro(quien), n, quien === "j" ? `¡Te quedas sin cartas! Ganas la mano: te paga ${n}.` : `El vaquero se queda sin cartas. Gana la mano: le pagas ${n}.`);
+  // Una sola ronda: el que se queda sin cartas gana la partida entera (el otro pierde su unica vida)
   reaccionar(quien);
-  siguienteMano();
+  perderVida(otro(quien), quien === "j" ? "¡Te quedas sin cartas! Ganas la ronda... y la partida." : "El vaquero se queda sin cartas. Gana la ronda... y la partida.");
 }
 
 // ---------- DIBUJO DE LA MESA DEL MENTIROSO ----------

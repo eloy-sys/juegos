@@ -102,7 +102,7 @@ function dibujarVaqueroDeFrente(pres) {
   const cx = W / 2 + tiembla;
   const yT = mesaY() + Math.sin(tiempoTotal * 1.5) * 2 * s - (gestoActual() === "risa" ? Math.abs(Math.sin(tiempoTotal * 22)) * 3 * s : 0);   // respira (y bota si se rie)
   const hueso = "#d9d2c3";
-  const hablando = dialogo && dialogo.letras < dialogo.frases[dialogo.i].length;
+  const hablando = vozHablando() || (dialogo && dialogo.letras < dialogo.frases[dialogo.i].length);
 
   // Silla de respaldo alto, con tablones (si se levanta, la silla se queda: la dibuja otrolado.js)
   if (!sinSillaRival) dibujarSillaVacia(cx);
@@ -205,7 +205,8 @@ function dibujarVaqueroDeFrente(pres) {
   ctx.lineWidth = 2.5 * s; ctx.strokeStyle = hueso; ctx.beginPath();
   if (gst && !hablando) { }   // la boca ya la ha dibujado el gesto
   else if (hablando) {
-    const abre = (2 + Math.abs(Math.sin(tiempoTotal * 18)) * 5) * s;
+    // Con voz: la boca se abre segun lo fuerte que habla. Sin voz: abre y cierra mientras sale el texto.
+    const abre = vozHablando() ? (1.2 + nivelVoz() * 8) * s : (2 + Math.abs(Math.sin(tiempoTotal * 18)) * 5) * s;
     ctx.ellipse(cx - 1 * s, hy + 12 * s, 6 * s, abre, 0, 0, Math.PI * 2);
   }
   else if (tic === "confiado" && !loco) ctx.arc(cx, hy + 6 * s, 9 * s, Math.PI * 0.2, Math.PI * 0.8);   // sonrisita

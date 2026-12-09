@@ -118,10 +118,8 @@ function dibujarOpciones() {
   const siNo = (clave) => [o[clave] ? "Sí" : "No", () => { o[clave] = !o[clave]; }, () => { o[clave] = !o[clave]; }];
   fila(0, "Volumen", `${Math.round(o.volumen * 100)}%`, () => { o.volumen = Math.max(0, +(o.volumen - 0.1).toFixed(1)); }, () => { o.volumen = Math.min(1, +(o.volumen + 0.1).toFixed(1)); });
   fila(1, "Música", ...siNo("musica"));
-  const VOCES_OP = [true, "grabadas", false], nombresVoces = ["Todas", "Solo grabadas", "No"];
-  const ivz = Math.max(0, VOCES_OP.indexOf(o.voces));
-  const cambiarVoces = (d) => () => { o.voces = VOCES_OP[(ivz + d + 3) % 3]; callarVoces(); };
-  fila(2, "Voces", nombresVoces[ivz], cambiarVoces(-1), cambiarVoces(1));
+  const cambiarVoces = () => { o.voces = !o.voces; callarVoces(); };
+  fila(2, "Voces", o.voces ? "Sí" : "No", cambiarVoces, cambiarVoces);
   const velocidades = [0.5, 1, 2], nombresVel = ["Lenta", "Normal", "Rápida"];
   const iv = Math.max(0, velocidades.indexOf(o.texto));
   fila(3, "Velocidad del texto", nombresVel[iv], () => { o.texto = velocidades[Math.max(0, iv - 1)]; }, () => { o.texto = velocidades[Math.min(2, iv + 1)]; });

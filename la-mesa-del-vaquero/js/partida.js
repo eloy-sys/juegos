@@ -97,7 +97,9 @@ function empezarPartida(juego, dif = "normal", opciones = {}) {
     : { t: tiempoTotal + 0.3, arriba: revancha ? "LA REVANCHA" : "JEREMÍAS TE RETA A", nombre: JUEGOS[juego].nombre.toUpperCase(), abajo: `Dificultad: ${DIFICULTADES[dif].nombre}` };
   despues(0.3, () => sonido("golpe"));
   // Reglas especiales (noches, modos extra): vidas, fichas, sin tienda, dos jugadores...
-  const vj = opciones.vidasJ || d.vidasJ, vv = opciones.vidasV || d.vidasV, fi = opciones.fichas || FICHAS_INICIALES;
+  let vj = opciones.vidasJ || d.vidasJ, vv = opciones.vidasV || d.vidasV;
+  const fi = opciones.fichas || FICHAS_INICIALES;
+  if (juego === "mentiroso") { vj = 1; vv = 1; opciones = Object.assign({}, opciones, { sinTienda: true }); }   // el Mentiroso: una ronda, 1 vida, sin fichas
   partida = {
     juego,
     vidas: { j: vj, v: vv },

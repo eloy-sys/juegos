@@ -9,10 +9,11 @@ function dibujarPartida() {
   // Marcadores
   texto(p.dos ? "JUGADOR 1" : "TÚ", 20 * s, 26 * s, 18 * s, "#f3e3c0", "left");
   texto(corazones(p.vidas.j, p.vidasMax.j), 20 * s, 52 * s, 22 * s, "#d33", "left");
-  texto(`${p.fichas.j} fichas`, 20 * s, 78 * s, 16 * s, "#e0c060", "left");
+  const conFichas = p.juego !== "mentiroso";   // en el Mentiroso no se juega con fichas
+  if (conFichas) texto(`${p.fichas.j} fichas`, 20 * s, 78 * s, 16 * s, "#e0c060", "left");
   texto(p.dos ? "JUGADOR 2" : "VAQUERO", W - 20 * s, 26 * s, 18 * s, "#f3e3c0", "right");
   texto(corazones(p.vidas.v, p.vidasMax.v), W - 20 * s, 52 * s, 22 * s, "#d33", "right");
-  texto(`${p.fichas.v} fichas`, W - 20 * s, 78 * s, 16 * s, "#e0c060", "right");
+  if (conFichas) texto(`${p.fichas.v} fichas`, W - 20 * s, 78 * s, 16 * s, "#e0c060", "right");
   const colorDif = dificultad === "pesadilla" ? "#e05050" : "#d9b26a";
   if (vertical) {   // en vertical no cabe en una linea: juego arriba, dificultad debajo (las reglas van en el boton "?")
     texto(JUEGOS[p.juego].nombre, W / 2, 18 * s, 15 * s, colorDif);
@@ -24,8 +25,8 @@ function dibujarPartida() {
 
   // Fichas encima de la mesa
   const montonJ = vertical ? { x: 34 * s, y: yT + 70 * s } : { x: W * 0.1, y: H - 40 * s };   // tus fichas
-  dibujarFichas(p.fichas.j, montonJ.x, montonJ.y, 18 * s);
-  dibujarFichas(p.fichas.v, W / 2 + 150 * s, yT + 30 * s, 11 * s);
+  if (conFichas) dibujarFichas(p.fichas.j, montonJ.x, montonJ.y, 18 * s);
+  if (conFichas) dibujarFichas(p.fichas.v, W / 2 + 150 * s, yT + 30 * s, 11 * s);
   // Fichas volando de un monton al otro, haciendo un arco
   const montonV = { x: W / 2 + 150 * s, y: yT + 30 * s };
   fichasVolando = fichasVolando.filter((f) => tiempoTotal - f.t < 0.6);
@@ -164,8 +165,9 @@ function dibujarPartida() {
     ctx.save(); ctx.translate(gx, gy); ctx.rotate(-0.5);
     ctx.fillStyle = "#f2ead6"; ctx.fillRect(-6 * s, -9 * s, 12 * s, 18 * s);
     ctx.restore();
-    const brillo = (10 + Math.abs(Math.sin(tiempoTotal * 14)) * 14) * s * (1 - k * 0.4);
-    ctx.fillStyle = "rgba(255, 250, 210, 0.95)";
+    const sutil = p.trampa.sutil;   // Pesadilla: un destello pequeno y flojo (hay que estar atento)
+    const brillo = (10 + Math.abs(Math.sin(tiempoTotal * 14)) * 14) * s * (1 - k * 0.4) * (sutil ? 0.45 : 1);
+    ctx.fillStyle = `rgba(255, 250, 210, ${sutil ? 0.5 : 0.95})`;
     ctx.beginPath();
     ctx.moveTo(gx, gy - brillo); ctx.lineTo(gx + brillo * 0.25, gy); ctx.lineTo(gx, gy + brillo); ctx.lineTo(gx - brillo * 0.25, gy); ctx.closePath();
     ctx.moveTo(gx - brillo, gy); ctx.lineTo(gx, gy + brillo * 0.25); ctx.lineTo(gx + brillo, gy); ctx.lineTo(gx, gy - brillo * 0.25); ctx.closePath();

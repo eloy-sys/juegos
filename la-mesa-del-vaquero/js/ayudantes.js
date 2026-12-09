@@ -124,15 +124,15 @@ function nombreCorto(c) {
 
 // ---------- TRAMPAS DEL VAQUERO (solo en Pesadilla) ----------
 const DUR_TRAMPA = 1.8;   // segundos que tienes para pillarle
-function puedeHacerTrampa() {
+function puedeHacerTrampa(tambienNormal = false) {   // tambienNormal: el Veintiuno tambien hace trampas en Normal
   const p = partida;
   const tramposa = rivalActual() && rivalActual().tramposa;   // Clementine hace trampas siempre
-  return (dificultad === "pesadilla" || tramposa) && !p.vela && !p.trampaEnMano;
+  return (dificultad === "pesadilla" || tramposa || (tambienNormal && dificultad === "normal")) && !p.vela && !p.trampaEnMano;
 }
 // Empieza la trampa: algo brilla en su manga. Si no le pillas a tiempo, "alSalirBien" cambia la carta.
 function hacerTrampa(alSalirBien) {
   const p = partida;
-  const truco = { t: tiempoTotal };
+  const truco = { t: tiempoTotal, sutil: dificultad === "pesadilla" };   // en Pesadilla el brillo casi no se ve
   p.trampa = truco;
   p.trampaEnMano = true;   // como mucho una trampa por mano
   despues(DUR_TRAMPA, () => {

@@ -59,7 +59,9 @@ window.addEventListener("keydown", (e) => {
 function avanzarDialogo() {
   const d = dialogo;
   const frase = d.frases[d.i];
-  if (d.letras < frase.length) { d.letras = frase.length; return; }   // termina de escribir la frase
+  // Sin voz: el primer clic termina de escribir la frase. Con voz: el clic salta directamente a la siguiente.
+  if (d.letras < frase.length && !fraseConVoz()) { d.letras = frase.length; return; }
+  callarVoces();
   d.i++;
   d.letras = 0;
   if (d.i >= d.frases.length) {
