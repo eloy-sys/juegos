@@ -57,8 +57,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
 .btn:hover{background:#5a3aa8}
 #over h1{color:#ff7070;text-shadow:0 0 30px rgba(255,0,0,.7)}
 #pause{background:rgba(0,0,0,.75)}
-#clickto{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35);cursor:pointer}
-#clickto span{font-size:24px;padding:12px 26px;border:2px solid #c9b0ff;border-radius:30px;background:rgba(40,25,90,.85);color:#fff}
+#clickto{position:fixed;left:0;right:0;bottom:120px;display:none;justify-content:center;pointer-events:none}
+#clickto span{font-size:16px;padding:6px 16px;border:1px solid #c9b0ff;border-radius:20px;background:rgba(40,25,90,.75);color:#fff}
 #cablebox{touch-action:none;user-select:none;cursor:grab}
 #flash{position:fixed;inset:0;background:#f00;opacity:0;pointer-events:none}
 .keys{display:grid;grid-template-columns:auto auto;gap:4px 18px;text-align:left;font-size:15px;color:#ccc;margin-top:6px}
@@ -109,12 +109,12 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
   <h2>Caja de fusibles</h2>
   <div class="timer" id="qtetimer"></div>
   <div id="qtekeys"></div>
-  <div style="font-size:14px;color:#aaa">Pulsa las flechas en orden. Si fallas, vuelves a empezar.</div>
+  <div style="font-size:14px;color:#aaa">Pulsa las flechas (o <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>) en orden. Cada fallo te quita 1 segundo.</div>
 </div>
 
 <div class="panel" id="rhythmpanel">
   <h2>¡Ritmo de pánico!</h2>
-  <div class="timer">Pulsa las flechas cuando las notas lleguen a los círculos</div>
+  <div class="timer">Pulsa las flechas (o WASD) cuando las notas lleguen a los círculos</div>
   <canvas id="rhythmc" width="360" height="320"></canvas>
 </div>
 
@@ -123,7 +123,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
   <h3>NIGHT SHIFT · <i>título provisional</i></h3>
   <p><b>Noche 1 — El Fan.</b> Eres el vigilante nocturno de la agencia donde vive Lumi, una idol holográfica. Mientras ella cante, lo que se arrastra por los pasillos va más lento. Si se suelta un cable o salta un fusible, tendrás que salir de la oficina y correr a la sala de mantenimiento... y él puede estar esperándote.</p>
   <div class="keys">
-    <span><kbd>WASD</kbd> + <kbd>Ratón</kbd></span><span>Moverte y mirar · <kbd>Shift</kbd> correr</span>
+    <span><kbd>WASD</kbd> + <kbd>Ratón</kbd></span><span>Moverte y mirar (también puedes mirar con las flechas) · <kbd>Shift</kbd> correr</span>
     <span><kbd>E</kbd></span><span>Usar (cables y fusibles en la sala de mantenimiento)</span>
     <span><kbd>TAB</kbd> <kbd>1</kbd>-<kbd>4</kbd></span><span>Cámaras (solo desde la oficina)</span>
     <span><kbd>ESPACIO</kbd></span><span>Persiana de la oficina (gasta mucha energía)</span>
@@ -152,7 +152,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
   <button class="btn" onclick="location.reload()">Jugar otra vez</button>
 </div>
 
-<div id="clickto"><span>Haz clic para seguir jugando</span></div>
+<div id="clickto"><span>Haz clic para atrapar el ratón dentro del juego</span></div>
 <div id="flash"></div>
 
 <script type="module">
@@ -164,10 +164,17 @@ const rand = (a,b) => a + Math.random()*(b-a);
 const HOUR = 45;
 const NIGHT = Math.max(1, Math.min(7, parseInt(new URLSearchParams(location.search).get('noche')) || 1)); // ?noche=N para probar
 const MUTE = location.hash === '#silencio'; // modo pruebas sin sonido
+// Dificultad: la noche 1 es suave y cada noche sube un poco
+const DN = NIGHT - 1;
+const FAN_SPEED  = 2.1 + 0.15*DN;           // m/s persiguiendo (tú andas a 3 y corres a 5)
+const CHASE_MAX  = 13 + 1.5*DN;             // segundos que aguanta persiguiéndote
+const FAN_MOVE   = 0.2 + 0.04*DN;           // probabilidad base de avanzar cada ~5 s
+const DOOR_WAIT  = 11 - 0.6*DN;             // segundos en la puerta antes de entrar
+const cableWait  = () => rand(34, 50) - 2.5*DN; // cada cuánto se suelta un cable
 
 // ================================================================ RENDER
-const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true, powerPreference:'high-performance'});
+let pixRatio = Math.min(devicePixelRatio, 1.5); renderer.setPixelRatio(pixRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.25;
@@ -282,13 +289,13 @@ box(0.4,0.05,1.0, M(0x2a2a2a), -2.7,1.3,-1.3); box(0.4,0.05,1.0, M(0x2a2a2a), -2
 box(0.3,0.25,0.3, M(0x7a5a3a), -2.7,1.45,-1.5); box(0.25,0.3,0.2, M(0x5a6a7a), -2.7,1.95,-1.1);
 
 const officeLamp = new THREE.PointLight(0xffd9a8, 14, 12, 1.6); officeLamp.position.set(0,2.75,0.3);
-officeLamp.castShadow = true; officeLamp.shadow.mapSize.set(1024,1024); scene.add(officeLamp);
+scene.add(officeLamp); // sin sombras: las sombras de una luz puntual cuestan 6 renders por frame
 const lampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.35,0.2,20,1,true), new THREE.MeshStandardMaterial({color:0x222222,side:THREE.DoubleSide}));
 lampShade.position.set(0,2.9,0.3); scene.add(lampShade);
 const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07,12,8), new THREE.MeshBasicMaterial({color:0xfff0d0})); bulb.position.set(0,2.82,0.3); scene.add(bulb);
-const emergency = new THREE.PointLight(0xff1a1a, 0, 9, 1.5); emergency.position.set(-2.5,2.7,2.5); scene.add(emergency);
+// (luz de emergencia: ahora la hace la propia lámpara en rojo, una luz menos)
 const screenGlow = new THREE.PointLight(0x5b7bff, 1.2, 3, 2); screenGlow.position.set(2.2,1.3,-2.0); scene.add(screenGlow);
-const holoGlow = new THREE.PointLight(0xb79cff, 1.6, 3, 2); holoGlow.position.set(1.15,1.4,-2.0); scene.add(holoGlow);
+const holoGlow = {intensity:0}; // quitada para ir más fluido
 scene.add(new THREE.AmbientLight(0x6060a0, 0.12));
 
 // ================================================================ PASILLO
@@ -362,11 +369,10 @@ box(0.1,3.2,5, stWall, -3.3,1.6,-18.6);
 box(1,0.8,0.8, M(0x5a4530), -7.5,0.4,-20.5); box(0.8,0.6,0.8, M(0x5a4530), -7.4,1.1,-20.4); box(1.2,1,0.7, M(0x4a3a28), -8.1,0.5,-17.2);
 plane(1.2,1.6, M(0x8899aa,{metalness:.9,roughness:.1}), -8.93,1.6,-19, Math.PI/2);
 const backLamp = new THREE.PointLight(0xffaa66, 14, 10, 1.2); backLamp.position.set(-6,2.8,-19); scene.add(backLamp);
-const spot = new THREE.SpotLight(0xd8c4ff, 60, 20, 0.45, 0.6, 1.4); spot.position.set(0,5.8,-23); spot.castShadow = true; scene.add(spot);
+const spot = new THREE.SpotLight(0xd8c4ff, 60, 20, 0.45, 0.6, 1.4); spot.position.set(0,5.8,-23); spot.castShadow = true; spot.shadow.mapSize.set(512,512); scene.add(spot);
 const spotTarget = new THREE.Object3D(); spotTarget.position.set(0,1,-28.6); scene.add(spotTarget); spot.target = spotTarget;
 const stageFill = new THREE.PointLight(0x9a7cff, 30, 30, 1.0); stageFill.position.set(0,4.5,-21); scene.add(stageFill);
-const stagePink = new THREE.PointLight(0xff5ab0, 4, 12, 1.5); stagePink.position.set(-4,3,-27); scene.add(stagePink);
-const stageCyan = new THREE.PointLight(0x40d8ff, 4, 12, 1.5); stageCyan.position.set(4,3,-27); scene.add(stageCyan);
+const stagePink = {intensity:0}, stageCyan = {intensity:0}; // quitadas para ir más fluido
 
 // ================================================================ ZONAS CAMINABLES
 const WALK = [
@@ -377,13 +383,35 @@ const WALK = [
   {n:'maint',   x1:-6.5, x2:-1.25, z1:-10, z2:-4.5},
   {n:'stage',   x1:-9, x2:9, z1:-27, z2:-14},
 ];
+// Muebles y objetos sólidos (no se pueden atravesar)
+const OBST = [
+  {x1:0.65, x2:2.85, z1:-2.7, z2:-1.7},    // escritorio
+  {x1:1.35, x2:1.85, z1:-1.45, z2:-0.92},  // silla
+  {x1:-2.95, x2:-2.45, z1:1.1, z2:2.1},    // taquilla
+  {x1:-2.9, x2:-2.5, z1:-1.8, z2:-0.8},    // baldas
+  {x1:-6.45, x2:-5.95, z1:-6.2, z2:-4.6},  // estantería mantenimiento
+  {x1:-3.2, x2:-1.6, z1:-5.25, z2:-4.55},  // caja grande mantenimiento
+  {x1:-3.35, x2:-3.25, z1:-21.1, z2:-16.1},// pared del backstage
+  {x1:-8.0, x2:-7.0, z1:-20.9, z2:-20.1},  // cajas backstage
+  {x1:-8.7, x2:-7.5, z1:-17.55, z2:-16.85},
+];
+for (let r=0;r<3;r++) for (let i=0;i<6;i++) { if (r===0 && i===4) continue; // sillas del público
+  const cx = -4.5+i*1.8, cz = -19-r*2.2; OBST.push({x1:cx-0.3, x2:cx+0.3, z1:cz-0.3, z2:cz+0.3}); }
 const R = 0.3;
-function walkable(x, z) {
+function walkable(x, z, r = R) {
+  for (const o of OBST) if (x > o.x1-r && x < o.x2+r && z > o.z1-r && z < o.z2+r) return false;
   for (const w of WALK) {
     if (w.n === 'odoor' && G.door) continue;
-    if (x >= w.x1+R && x <= w.x2-R && z >= w.z1+R && z <= w.z2-R) return true;
+    if (x >= w.x1+r && x <= w.x2-r && z >= w.z1+r && z <= w.z2-r) return true;
   }
   return false;
+}
+// ¿Hay camino recto (sin paredes ni muebles) entre dos puntos?
+function clearLine(x1, z1, x2, z2, r = 0.1) {
+  // paso más corto que el grosor de las paredes, para no "saltárselas"
+  const step = Math.min(0.15, Math.max(0.06, r)), d = Math.hypot(x2-x1, z2-z1), n = Math.max(1, Math.ceil(d / step));
+  for (let i=1;i<n;i++) { const t = i/n; if (!walkable(x1+(x2-x1)*t, z1+(z2-z1)*t, r)) return false; }
+  return true;
 }
 function region(x, z) {
   if (z > -2.95 && Math.abs(x) < 3) return 'office';
@@ -512,21 +540,23 @@ function makeFan() {
 const fan = makeFan(); scene.add(fan.group);
 // Nodos estilo "cámaras" y puntos de ruta para perseguir
 const NODES = [
-  {pos:[3,0,-23],    look:[0,-29]},
-  {pos:[-6,0,-19.5], look:[0,-14]},
-  {pos:[0,0,-12],    look:[0,2]},
-  {pos:[0,0,-3.85],  look:[0,2]},
+  {pos:[1.8,0,-25],  look:[0,-29]},   // delante del escenario, mirando a Lumi
+  {pos:[-6,0,-19.5], look:[-3,-14]},  // backstage
+  {pos:[0,0,-12],    look:[0,2]},     // pasillo
+  {pos:[0,0,-3.85],  look:[0,2]},     // puerta de la oficina
 ];
+// puntos de ruta: siempre por huecos (pasillo entre sillas, hueco del backstage, puertas)
 const WP = [
-  [3,-23],[-6,-19.5],[0,-16],[0,-12],[0,-7.1],[-1.8,-7.1],[-3.9,-7.2],[0,-3.85],[0,-1],
+  [1.8,-25],[-6,-19.5],[0,-16],[0,-12],[0,-7.1],[-1.8,-7.1],[-3.9,-7.2],[0,-3.85],[0,-1],[-4.5,-15.2],[1.8,-17.3],
 ];
-const EDGES = [[0,2],[1,2],[2,3],[3,4],[4,5],[5,6],[4,7],[7,8]];
+const EDGES = [[0,10],[10,2],[1,9],[9,2],[2,3],[3,4],[4,5],[5,6],[4,7],[7,8]];
+// el punto de ruta más cercano al que se puede ir en línea recta
 function wpFor(x, z) {
-  const r = region(x, z);
-  let cands = r==='office'?[8]: r==='maint'?[5,6]: r==='stage'?[0,1,2]: [3,4,7];
-  let best = cands[0], bd = 1e9;
-  for (const i of cands) { const d = Math.hypot(WP[i][0]-x, WP[i][1]-z); if (d < bd) { bd = d; best = i; } }
-  return best;
+  let best = -1, bd = 1e9, any = 0, ad = 1e9;
+  WP.forEach((w,i) => { const d = Math.hypot(w[0]-x, w[1]-z);
+    if (d < ad) { ad = d; any = i; }
+    if (d < bd && clearLine(x, z, w[0], w[1], 0.28)) { bd = d; best = i; } });
+  return best >= 0 ? best : any;
 }
 function pathTo(a, b) {
   const prev = {[a]:-1}, q = [a];
@@ -660,7 +690,7 @@ const G = {
   cableOut:false, blackout:false, noPower:false,
   yaw:0, pitch:-0.05, bob:0, stepT:0,
   fan:{mode:'node', node:0, tick:6, doorT:0, blockT:0, chaseT:0, stepT:0},
-  cableT:rand(18,28), fuseT:[rand(70,95), rand(160,190)],
+  cableT:cableWait()-8, fuseT:[rand(70,95), rand(160,190)],
   panel:null, warnedLow:false, scareT:0, saidNear:false, paused:false,
 };
 const musicOn = () => !G.cableOut && !G.blackout && !G.noPower && G.state === 'play';
@@ -671,7 +701,7 @@ const inOffice = () => region(P.x, P.z) === 'office';
 // Ratón como en cualquier FPS: el cursor se esconde y se queda bloqueado (punto en el centro).
 // Solo se suelta en los minijuegos que necesitan el ratón (cables) y en las pantallas de menú.
 const keys = {};
-let locked = false, dragging = false;
+let locked = false;
 const canvas = $('c');
 const canLock = 'requestPointerLock' in canvas;
 const mouseFree = () => G.panel === 'cables';
@@ -683,15 +713,15 @@ document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
   if (!locked && G.state === 'play' && !G.paused && !mouseFree()) { G.paused = true; $('pause').style.display = 'flex'; }
 });
-canvas.addEventListener('mousedown', () => { dragging = true; if (G.state === 'play' && !G.paused && !mouseFree()) lock(); });
-$('clickto').addEventListener('mousedown', () => lock());
-addEventListener('mouseup', () => dragging = false);
+canvas.addEventListener('mousedown', () => { if (G.state === 'play' && !G.paused && !mouseFree()) lock(); });
+// La cámara SIEMPRE gira al mover el ratón (aunque el navegador no deje bloquearlo).
+// Si está bloqueado, mejor: el cursor no se sale de la ventana.
 addEventListener('mousemove', e => {
   if (G.state !== 'play' || G.paused || G.cams || mouseFree()) return;
-  if (canLock ? !locked : !dragging) return;
-  const mx = Math.max(-120, Math.min(120, e.movementX)), my = Math.max(-120, Math.min(120, e.movementY)); // evita saltos raros
+  const mx = Math.max(-120, Math.min(120, e.movementX || 0)), my = Math.max(-120, Math.min(120, e.movementY || 0)); // evita saltos raros
   G.yaw -= mx * 0.0022; G.pitch = Math.max(-1.3, Math.min(1.3, G.pitch - my * 0.0022));
 });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 $('resumebtn').onclick = () => { G.paused = false; $('pause').style.display = 'none'; lock(); clock.getDelta(); };
 $('startbtn').onclick = () => {
   $('title').style.display = 'none'; $('hud').style.display = 'block';
@@ -704,8 +734,10 @@ addEventListener('keydown', e => {
   keys[e.code] = true;
   if (G.state !== 'play' || G.paused) return;
   const k = e.key.toLowerCase();
-  if (G.panel === 'rhythm') return rhythmKey(e.key);
-  if (G.panel === 'qte') return qteKey(e.key);
+  // en los minijuegos de flechas, WASD también vale; mantener pulsada una tecla no cuenta
+  const arrow = {ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight',KeyW:'ArrowUp',KeyS:'ArrowDown'}[e.code];
+  if (G.panel === 'rhythm') { if (arrow && !e.repeat) rhythmKey(arrow); return; }
+  if (G.panel === 'qte') { if (arrow && !e.repeat) qteKey(arrow); return; }
   if (G.panel === 'cables') return; // los cables se hacen con el ratón
   if (k === 'tab') toggleCams();
   else if (G.cams && ['1','2','3','4'].includes(k)) setCam(+k-1);
@@ -728,6 +760,9 @@ function toggleDoor() {
   if (G.noPower || !inOffice()) return;
   if (!G.door && P.z < -2.4 && Math.abs(P.x) < 0.9) return; // no aplastarte
   G.door = !G.door; SFX.door();
+  // si cierras justo cuando él está en el marco, la persiana lo echa al pasillo
+  const fp = fan.group.position;
+  if (G.door && fp.z > -3.45 && fp.z < -2.55 && Math.abs(fp.x) < 1) fp.z = -3.6;
 }
 function nearPoint(p) { return Math.hypot(P.x-p.x, P.z-p.z) < 1.5; }
 function interact() {
@@ -790,7 +825,7 @@ $('cablesvg').addEventListener('pointerup', e => {
   let r = -1; for (let k=0;k<CABLE_N;k++) if (Math.hypot(p.x-CRX, p.y-cY(k)) < 30) r = k;
   if (r >= 0 && s.order[r] === i) {
     s.done[i] = true; SFX.click(); renderCables();
-    if (s.done.every(Boolean)) { SFX.good(); setTimeout(()=>{ closePanel(); G.cableOut = false; G.cableT = rand(22,38); say('cable_ok'); lock(); }, 250); }
+    if (s.done.every(Boolean)) { SFX.good(); setTimeout(()=>{ closePanel(); G.cableOut = false; G.cableT = cableWait(); say('cable_ok'); lock(); }, 250); }
   } else { if (r >= 0) { SFX.spark(); s.t -= 1.5; flash(0.25,'#ff0'); } renderCables(); }
 });
 function closePanel() { for (const p of ['cablepanel','qtepanel','rhythmpanel']) $(p).style.display = 'none'; G.panel = null; }
@@ -808,10 +843,12 @@ function renderQte() { $('qtekeys').innerHTML = qte.seq.map((k,j)=>`<span class=
 function qteKey(k) {
   if (!ARROWS[k]) return;
   if (k === qte.seq[qte.i]) { qte.i++; SFX.click(); renderQte(); if (qte.i >= qte.seq.length) { SFX.good(); closePanel(); G.blackout = false; SFX.chime(); say('fuse_ok'); } }
-  else { qte.i = 0; SFX.spark(); renderQte(); flash(0.2,'#ff0'); }
+  else { qte.t -= 1; SFX.spark(); flash(0.2,'#ff0'); // fallar quita 1 s, pero no te hace empezar de cero
+    const sp = $('qtekeys').children[qte.i]; if (sp) { sp.style.background = '#8f2a2a'; setTimeout(()=>{ if (sp) sp.style.background = ''; }, 200); } }
 }
 
-if (MUTE) window.__t = { G, openCables, startQte, get cs(){ return cableState; }, get qte(){ return qte; } }; // solo para mis pruebas en silencio
+if (MUTE) window.__t = { G, P, openCables, startQte, startRhythm, toggleDoor, walkable, clearLine, get cs(){ return cableState; }, get qte(){ return qte; }, get rh(){ return rh; },
+  fan: () => fan.group.position, moveFan: n => moveFan(n, true), chase: () => startChase(), run: (s, dt=1/60) => { for (let i=0;i<s/dt && G.state==='play';i++) update(dt); } }; // solo para mis pruebas en silencio
 
 // ================================================================ RITMO DE PÁNICO
 let rh = null;
@@ -820,28 +857,30 @@ function startRhythm() {
   if (G.fan.mode !== 'node' || G.fan.node !== 3 || !inOffice()) { flash(0.1,'#88f'); return; }
   if (G.cams) toggleCams();
   const beat = 60/BPM;
-  rh = {t:0, notes:Array.from({length:8},(_,i)=>({time:1.4+i*beat, lane:Math.floor(Math.random()*4), hit:false, miss:false})), hits:0};
+  // usa el reloj real, así va bien aunque el juego vaya a pocos FPS
+  rh = {t:0, start:performance.now(), need:Math.min(7, 4 + Math.ceil(NIGHT/2)), notes:Array.from({length:8},(_,i)=>({time:1.6+i*beat*1.25, lane:Math.floor(Math.random()*4), hit:false, miss:false})), hits:0};
   G.panel = 'rhythm'; $('rhythmpanel').style.display = 'block';
 }
 const LANEKEYS = ['ArrowLeft','ArrowDown','ArrowUp','ArrowRight'], LANESYM = ['←','↓','↑','→'], LANECOL = ['#ff5ab0','#40d8ff','#7dff8a','#c49bff'];
 function rhythmKey(k) {
-  const lane = LANEKEYS.indexOf(k); if (lane < 0) return;
-  const n = rh.notes.find(n => !n.hit && !n.miss && n.lane === lane && Math.abs(n.time - rh.t) < 0.17);
+  const lane = LANEKEYS.indexOf(k); if (lane < 0 || !rh) return;
+  rh.t = (performance.now() - rh.start) / 1000;
+  const n = rh.notes.find(n => !n.hit && !n.miss && n.lane === lane && Math.abs(n.time - rh.t) < 0.22);
   if (n) { n.hit = true; rh.hits++; SFX.hit(lane); } else SFX.bad();
 }
 function updateRhythm(dt) {
-  rh.t += dt;
-  for (const n of rh.notes) if (!n.hit && !n.miss && rh.t - n.time > 0.17) n.miss = true;
+  rh.t = (performance.now() - rh.start) / 1000;
+  for (const n of rh.notes) if (!n.hit && !n.miss && rh.t - n.time > 0.22) n.miss = true;
   const c = $('rhythmc'), g = c.getContext('2d'); g.clearRect(0,0,c.width,c.height);
   const hitY = 270, speed = 220;
   for (let l=0;l<4;l++) { const x = 45+l*90; g.strokeStyle='rgba(255,255,255,.08)'; g.lineWidth=1; g.beginPath(); g.moveTo(x,0); g.lineTo(x,c.height); g.stroke();
     g.strokeStyle = LANECOL[l]; g.lineWidth = 3; g.beginPath(); g.arc(x,hitY,24,0,7); g.stroke(); g.fillStyle='#fff'; g.font='bold 22px Segoe UI'; g.textAlign='center'; g.fillText(LANESYM[l],x,hitY+8); }
   for (const n of rh.notes) { if (n.hit) continue; const y = hitY - (n.time - rh.t)*speed; if (y < -30 || y > c.height+30) continue;
     const x = 45+n.lane*90; g.fillStyle = n.miss ? '#444' : LANECOL[n.lane]; g.beginPath(); g.arc(x,y,20,0,7); g.fill(); g.fillStyle='#000'; g.textAlign='center'; g.fillText(LANESYM[n.lane],x,y+8); }
-  g.fillStyle='#fff'; g.font='16px Segoe UI'; g.textAlign='left'; g.fillText(`Aciertos: ${rh.hits}/8 (necesitas 6)`,10,20);
+  g.fillStyle='#fff'; g.font='16px Segoe UI'; g.textAlign='left'; g.fillText(`Aciertos: ${rh.hits}/8 (necesitas ${rh.need})`,10,20);
   if (rh.t > rh.notes[7].time + 0.4) {
     closePanel();
-    if (rh.hits >= 6) { SFX.good(); say('rhythm_ok'); moveFan(0, true); }
+    if (rh.hits >= rh.need) { SFX.good(); say('rhythm_ok'); moveFan(0, true); }
     else { SFX.bad(); say('rhythm_bad'); G.fan.doorT = Math.min(G.fan.doorT, 3); }
     rh = null;
   }
@@ -851,7 +890,7 @@ function updateRhythm(dt) {
 function moveFan(n, silent) {
   const f = G.fan; const prev = f.node; f.mode = 'node'; f.node = n; placeFan(n);
   if (!silent && AC) SFX.steps([0.05,0.12,0.4,0.85][n]);
-  if (n === 3) { f.doorT = 9; f.blockT = 0; if (inOffice()) { say('door'); setTimeout(()=>{ if (G.fan.node===3 && G.fan.mode==='node' && G.state==='play') say('fan_door'); }, 4500); } }
+  if (n === 3) { f.doorT = DOOR_WAIT; f.blockT = 0; if (inOffice()) { say('door'); setTimeout(()=>{ if (G.fan.node===3 && G.fan.mode==='node' && G.state==='play') say('fan_door'); }, 4500); } }
   if (n === 2 && prev < 2 && !G.saidNear) { G.saidNear = true; say('near'); }
   if (n === 0 && prev > 0 && Math.random() < 0.4) setTimeout(()=>say('fan_stage'), 2000);
 }
@@ -863,33 +902,32 @@ function fanUpdate(dt) {
   const f = G.fan, fp = fan.group.position;
   const dist = Math.hypot(fp.x-P.x, fp.z-P.z);
   const preg = region(P.x, P.z);
-  if (dist < 1.25) return jumpscare(preg === 'office' ? null : 'Te pilló fuera de la oficina...');
+  // solo te pilla si no hay pared, mueble ni persiana entre los dos
+  if (dist < 1.1 && clearLine(fp.x, fp.z, P.x, P.z)) return jumpscare(preg === 'office' ? null : 'Te pilló fuera de la oficina...');
   if (f.mode === 'chase') {
     f.chaseT += dt;
-    if (f.chaseT > 25) { moveFan(1); return; }
-    const a = wpFor(fp.x, fp.z), b = wpFor(P.x, P.z);
+    if (f.chaseT > CHASE_MAX) { say('fan_leave'); moveFan(1); return; }
+    // elige el siguiente punto de la ruta más lejano al que pueda ir en línea recta
+    const follow = path => { let t = path[0]; for (const n of path) { if (clearLine(fp.x, fp.z, WP[n][0], WP[n][1], 0.28)) t = n; else break; } return t; };
     let tx, tz;
-    if (a === b || (preg === 'office' && !G.door && a === 7)) { tx = P.x; tz = P.z; }
+    if (clearLine(fp.x, fp.z, P.x, P.z, 0.28)) { tx = P.x; tz = P.z; }  // te ve: va directo
     else {
-      const path = pathTo(a, b);
+      const a = wpFor(fp.x, fp.z), b = wpFor(P.x, P.z), path = pathTo(a, b);
       if (!path) { // persiana cerrada: se queda en la puerta
         if (Math.hypot(fp.x-WP[7][0], fp.z-WP[7][1]) < 0.4) { moveFan(3, true); return; }
-        tx = WP[7][0]; tz = WP[7][1];
-        const p2 = pathTo(a, 7); if (p2 && p2.length > 1) { tx = WP[p2[1]][0]; tz = WP[p2[1]][1]; }
+        const p2 = pathTo(a, 7) || [7]; const t = follow(p2); tx = WP[t][0]; tz = WP[t][1];
       } else {
-        let nx = path.length > 1 ? path[1] : b;
-        // si ya está en su punto, ir al siguiente
-        if (Math.hypot(fp.x-WP[a][0], fp.z-WP[a][1]) > 0.5 && path.length > 1) {
-          // primero acercarse a su propio punto si está lejos y es el camino
-          const da = Math.hypot(WP[a][0]-WP[nx][0], WP[a][1]-WP[nx][1]), dn = Math.hypot(fp.x-WP[nx][0], fp.z-WP[nx][1]);
-          if (dn > da) nx = a;
-        }
-        tx = WP[nx][0]; tz = WP[nx][1];
+        const t = follow(path);
+        if (t === b && Math.hypot(fp.x-WP[b][0], fp.z-WP[b][1]) < 0.3) { tx = P.x; tz = P.z; }
+        else { tx = WP[t][0]; tz = WP[t][1]; }
       }
     }
     const dx = tx - fp.x, dz = tz - fp.z, d = Math.hypot(dx, dz) || 1;
-    const sp = 2.6 * dt;
-    fp.x += dx/d * Math.min(sp, d); fp.z += dz/d * Math.min(sp, d);
+    const sp = FAN_SPEED * dt, mx = dx/d * Math.min(sp, d), mz = dz/d * Math.min(sp, d);
+    // se mueve con colisiones, igual que tú (no atraviesa paredes ni muebles)
+    const free = !walkable(fp.x, fp.z);
+    if (free || walkable(fp.x + mx, fp.z)) fp.x += mx;
+    if (free || walkable(fp.x, fp.z + mz)) fp.z += mz;
     fan.group.lookAt(fp.x + dx, 0, fp.z + dz);
     f.stepT -= dt; if (f.stepT <= 0) { f.stepT = 0.42; SFX.step(Math.max(0.05, 1 - dist/14)); }
     return;
@@ -904,7 +942,7 @@ function fanUpdate(dt) {
   }
   f.tick -= dt; if (f.tick > 0) return; f.tick = rand(4.5,6);
   const m = musicOn(), outside = preg !== 'office';
-  let p = 0.3 * (m ? 0.42 : 1.9); if (G.noPower) p = 0.95; if (outside) p *= 1.4;
+  let p = FAN_MOVE * (m ? 0.4 : 1.8); if (G.noPower) p = 0.9; if (outside) p *= 1.3;
   if (Math.random() < p) moveFan(f.node + 1);
   else if (m && f.node > 0 && Math.random() < 0.2) moveFan(f.node - 1);
 }
@@ -930,9 +968,22 @@ const clock = new THREE.Clock();
 const noiseCtx = $('noise').getContext('2d'), noiseImg = noiseCtx.createImageData(160,90);
 const tmpV = new THREE.Vector3(), lookV = new THREE.Vector3();
 let T = 0;
+// si el ordenador va justo, baja la resolución sola hasta ir fluido
+let fpsAcc = 0, fpsN = 0;
+function adaptQuality(raw) {
+  if (G.state !== 'play' || G.paused || document.hidden) { fpsAcc = fpsN = 0; return; }
+  fpsAcc += raw; fpsN++;
+  if (fpsAcc < 2) return;
+  const fps = fpsN / fpsAcc; fpsAcc = fpsN = 0;
+  if (fps < 45 && pixRatio > 0.6) { pixRatio = Math.max(0.6, pixRatio - 0.2); renderer.setPixelRatio(pixRatio); renderer.setSize(innerWidth, innerHeight); }
+}
+// el HUD solo se toca cuando cambia algo (tocar el HTML cada frame da tirones)
+const hudCache = {};
+function setH(id, html) { if (hudCache[id] !== html) { hudCache[id] = html; $(id).innerHTML = html; } }
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta(); adaptQuality(raw);
+  const dt = Math.min(raw, 0.05);
   if (G.paused) { renderer.render(scene, playerCam); return; }
   T += dt;
   if (G.state === 'play') update(dt);
@@ -943,6 +994,10 @@ function loop() {
 }
 function movePlayer(dt) {
   if (G.panel || G.cams) return;
+  // mirar también con las flechas
+  const ty = (keys.ArrowLeft?1:0) - (keys.ArrowRight?1:0), tp = (keys.ArrowUp?1:0) - (keys.ArrowDown?1:0);
+  if (ty) G.yaw += ty * 2.4 * dt;
+  if (tp) G.pitch = Math.max(-1.3, Math.min(1.3, G.pitch + tp * 1.6 * dt));
   const f = (keys.KeyW?1:0) - (keys.KeyS?1:0), s = (keys.KeyD?1:0) - (keys.KeyA?1:0);
   if (!f && !s) return;
   const run = keys.ShiftLeft || keys.ShiftRight, sp = (run ? 5 : 3) * dt;
@@ -983,28 +1038,28 @@ function update(dt) {
   breathGain.gain.value = fd < 6 ? (0.06 + 0.05*Math.sin(T*2.2)) * (1 - fd/6) * 2 : 0;
   // HUD
   if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) $('sub').style.opacity = 0; }
-  $('clock').innerHTML = `${G.hour===0?12:G.hour} AM<small>NOCHE ${NIGHT}</small>`;
-  $('where').textContent = REGION_NAME[region(P.x,P.z)];
-  $('pw').textContent = `Energía: ${Math.ceil(G.power)}%`; $('pw').style.color = G.power < 20 ? '#f66' : '#fff';
-  $('usage').innerHTML = [1,2,3,4,5].map(i=>`<span class="bar ${i<=use?'':'off'}" style="${i>3&&i<=use?'background:#f55':''}"></span>`).join('');
-  $('mus').textContent = musicOn() ? '♪ Música: ON' : '✖ Música: OFF'; $('mus').style.color = musicOn() ? '#c9b0ff' : '#f66';
-  $('dr').textContent = G.door ? 'Persiana: CERRADA' : 'Persiana: abierta';
+  setH('clock', `${G.hour===0?12:G.hour} AM<small>NOCHE ${NIGHT}</small>`);
+  setH('where', REGION_NAME[region(P.x,P.z)]);
+  setH('pw', `Energía: ${Math.ceil(G.power)}%`); $('pw').style.color = G.power < 20 ? '#f66' : '#fff';
+  setH('usage', [1,2,3,4,5].map(i=>`<span class="bar ${i<=use?'':'off'}" style="${i>3&&i<=use?'background:#f55':''}"></span>`).join(''));
+  setH('mus', musicOn() ? '♪ Música: ON' : '✖ Música: OFF'); $('mus').style.color = musicOn() ? '#c9b0ff' : '#f66';
+  setH('dr', G.door ? 'Persiana: CERRADA' : 'Persiana: abierta');
   const al = [];
   if (G.cableOut) al.push('CABLE SUELTO — ve a mantenimiento');
   if (G.blackout) al.push('APAGÓN — fusibles en mantenimiento');
   if (G.noPower) al.push('SIN ENERGÍA — aguanta hasta las 6');
   if (G.fan.mode === 'chase') al.push('¡TE PERSIGUE! — corre a la oficina y cierra');
   else if (G.fan.node === 3 && !G.door && inOffice()) al.push('¡EN LA PUERTA! — ESPACIO o R');
-  $('alerts').innerHTML = al.map(a=>`<div class="alert">${a}</div>`).join('<br>');
+  setH('alerts', al.map(a=>`<div class="alert">${a}</div>`).join('<br>'));
   $('nosignal').style.display = (G.blackout || G.noPower) ? 'flex' : 'none';
   // aviso de interacción
   let pr = '';
   if (!G.panel && !G.cams) {
     if (nearPoint(INTERACT.cables)) pr = G.cableOut ? '<kbd>E</kbd> Reconectar cables' : 'Cables OK';
     else if (nearPoint(INTERACT.fuse)) pr = G.blackout ? '<kbd>E</kbd> Arreglar fusibles' : 'Fusibles OK';
-    else if (inOffice() && P.z < -1.6 && P.x > 0.4) pr = '<kbd>TAB</kbd> Cámaras';
+    else if (inOffice() && P.z < -0.6 && P.x > 0) pr = '<kbd>TAB</kbd> Cámaras';
   }
-  $('prompt').innerHTML = pr; $('prompt').style.display = pr ? 'block' : 'none';
+  setH('prompt', pr); $('prompt').style.display = pr ? 'block' : 'none';
   $('cross').style.display = G.cams ? 'none' : 'block';
   $('clickto').style.display = (canLock && !locked && !G.paused && !G.panel && G.state === 'play') ? 'flex' : 'none';
 }
@@ -1047,9 +1102,10 @@ function animate(dt) {
   const dark = G.blackout || G.noPower;
   const near = G.fan.mode === 'chase' || G.fan.node >= 2;
   const flick = near && Math.random() < 0.08 ? 0.3 : 1;
-  officeLamp.intensity = G.state === 'scare' ? (Math.random()<.5?25:0) : dark ? 0 : 14 * flick;
-  bulb.material.color.setHex(dark ? 0x222222 : 0xfff0d0);
-  emergency.intensity = dark ? 2.2 + Math.sin(T*3)*0.8 : 0;
+  const emergencyOn = dark && G.state !== 'scare';
+  officeLamp.color.setHex(emergencyOn ? 0xff1a1a : 0xffd9a8); // a oscuras, luz roja de emergencia
+  officeLamp.intensity = G.state === 'scare' ? (Math.random()<.5?25:0) : dark ? 2.6 + Math.sin(T*3)*0.9 : 14 * flick;
+  bulb.material.color.setHex(dark ? 0x551010 : 0xfff0d0);
   corrLamp.intensity = dark ? 0 : (near && Math.random()<0.12 ? 0.5 : 5);
   mLamp.intensity = dark ? 0.15 : (Math.random() < 0.03 ? 0.6 : 4);
   screenMat.emissiveIntensity = dark ? 0 : 0.6; screenGlow.intensity = dark ? 0 : 1.2;
