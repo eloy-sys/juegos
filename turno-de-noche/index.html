@@ -175,6 +175,7 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
 <div class="screen" id="pause" style="display:none">
   <h1 style="font-size:60px">PAUSA</h1>
   <button class="btn" id="resumebtn">Seguir</button>
+  <p id="pausehint" style="color:#bbb;max-width:520px;text-align:center"></p>
 </div>
 
 <div class="screen" id="over" style="display:none">
@@ -503,46 +504,95 @@ function makeLumi(pal) { // pal: colores alternativos (la antigua idol)
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const mats = [];
   const holo = (c,e,ei) => { if (pal) { if (ei >= 2) { c = pal.eye; e = pal.eye; } else { c = pal.c; e = pal.e; ei *= 0.5; } } const m = new THREE.MeshStandardMaterial({color:c, emissive:e, emissiveIntensity:ei, transparent:true, opacity:.9, roughness:.35, side:THREE.DoubleSide}); m.userData.base = ei; mats.push(m); return m; };
-  const hair = holo(0xfaf7ff,0xd8ccff,.45), skin = holo(0xffe6dc,0xffc4cf,.3), dress = holo(0xf2ecff,0xa284ff,.45),
-        accent = holo(0xa070ff,0x8a4dff,1.1), eye = holo(0xd0a0ff,0xb36bff,2.2), dark = holo(0x2a1f4a,0x3a2a6a,.3), white = holo(0xffffff,0xffffff,2);
+  const hair = holo(0xfbf8ff,0xdcd0ff,.5), skin = holo(0xffe9e0,0xffc8d2,.3), dress = holo(0xf4efff,0xb49cff,.4),
+        lav = holo(0xc9b2ff,0x9f7dff,.6), accent = holo(0xa070ff,0x8a4dff,1.2), eye = holo(0xd2a4ff,0xb36bff,2.2),
+        dark = holo(0x2a1f4a,0x3a2a6a,.3), white = holo(0xffffff,0xffffff,2), blush = holo(0xffa8c8,0xff7aa8,.6);
   const add = (geo, mat, x,y,z, rx=0,ry=0,rz=0, parent=body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); parent.add(m); return m; };
+  const grp = (x,y,z, parent=body) => { const p = new THREE.Group(); p.position.set(x,y,z); parent.add(p); return p; };
+  // tubo que se va estrechando (coletas, mechones)
+  const taperTube = (pts, r0, r1, mat, parent) => {
+    const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg = 20, rad = 10;
+    const geo = new THREE.TubeGeometry(curve, seg, 1, rad, false), pos = geo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let i = 0; i <= seg; i++) { const t = i/seg; curve.getPointAt(t, c); const r = r0 + (r1-r0)*t*t*0.6 + (r1-r0)*t*0.4;
+      for (let j = 0; j <= rad; j++) { const k = i*(rad+1)+j; v.fromBufferAttribute(pos, k).sub(c).multiplyScalar(r).add(c); pos.setXYZ(k, v.x, v.y, v.z); } }
+    geo.computeVertexNormals(); const m = new THREE.Mesh(geo, mat); parent.add(m); return m;
+  };
+  const star = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i/10*Math.PI*2 - Math.PI/2, r = i%2 ? 0.4 : 1; s[i ? 'lineTo' : 'moveTo'](Math.cos(a)*r, -Math.sin(a)*r); }
+    return new THREE.ExtrudeGeometry(s, {depth:0.3, bevelEnabled:false}); })();
+  const bow = (parent, x,y,z, sc, ry=0) => { const b = grp(x,y,z,parent); b.rotation.y = ry; b.scale.setScalar(sc);
+    add(new THREE.ConeGeometry(0.05,0.09,4), accent, -0.05,0,0, 0,0,Math.PI/2, b); add(new THREE.ConeGeometry(0.05,0.09,4), accent, 0.05,0,0, 0,0,-Math.PI/2, b);
+    add(new THREE.SphereGeometry(0.022,8,6), lav, 0,0,0.005, 0,0,0, b);
+    add(new THREE.BoxGeometry(0.025,0.08,0.01), accent, -0.02,-0.05,0, 0,0,0.3, b); add(new THREE.BoxGeometry(0.025,0.08,0.01), accent, 0.02,-0.05,0, 0,0,-0.3, b); return b; };
+
+  // piernas y botas altas
   for (const s of [-1,1]) {
-    add(new THREE.CylinderGeometry(0.045,0.038,0.52,10), skin, 0.075*s,0.33,0);
-    add(new THREE.CylinderGeometry(0.052,0.05,0.2,10), dark, 0.075*s,0.12,0);
-    add(new THREE.BoxGeometry(0.1,0.06,0.17), accent, 0.075*s,0.03,0.03);
+    add(new THREE.CylinderGeometry(0.046,0.042,0.2,10), skin, 0.075*s,0.5,0);
+    add(new THREE.CylinderGeometry(0.05,0.042,0.4,12), dress, 0.075*s,0.22,0);
+    add(new THREE.TorusGeometry(0.05,0.008,6,14), accent, 0.075*s,0.42,0, Math.PI/2);
+    add(new THREE.BoxGeometry(0.095,0.05,0.16), lav, 0.075*s,0.025,0.03);
   }
-  add(new THREE.ConeGeometry(0.3,0.32,20,1,true), dress, 0,0.7,0);
-  add(new THREE.TorusGeometry(0.29,0.025,6,24), accent, 0,0.55,0, Math.PI/2);
-  add(new THREE.CylinderGeometry(0.1,0.14,0.36,14), dress, 0,0.99,0);
-  add(new THREE.CylinderGeometry(0.105,0.105,0.05,14), accent, 0,0.85,0);
-  add(new THREE.ConeGeometry(0.05,0.08,4), accent, -0.04,1.1,0.11, 0,0,Math.PI/2);
-  add(new THREE.ConeGeometry(0.05,0.08,4), accent, 0.04,1.1,0.11, 0,0,-Math.PI/2);
+  // falda de tablas (con pliegues) y enagua
+  const skirtGeo = new THREE.CylinderGeometry(0.12,0.31,0.3,32,1,true), sp = skirtGeo.attributes.position;
+  for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), z = sp.getZ(i), a = Math.atan2(z, x), k = 1 + 0.07*Math.sign(Math.sin(a*16)); if (sp.getY(i) < 0) { sp.setX(i, x*k); sp.setZ(i, z*k); } }
+  skirtGeo.computeVertexNormals();
+  add(skirtGeo, dress, 0,0.72,0);
+  add(new THREE.CylinderGeometry(0.12,0.28,0.26,24,1,true), lav, 0,0.7,0);
+  add(new THREE.TorusGeometry(0.315,0.012,6,32), accent, 0,0.575,0, Math.PI/2);
+  // cuerpo, cinturón, lazo del pecho y cuello
+  add(new THREE.CylinderGeometry(0.1,0.125,0.34,16), dress, 0,1.0,0);
+  add(new THREE.CylinderGeometry(0.127,0.127,0.05,16), accent, 0,0.86,0);
+  add(new THREE.BoxGeometry(0.03,0.26,0.01), lav, 0,1.0,0.115, -0.08,0,0);
+  bow(body, 0,1.11,0.11, 0.9);
+  add(new THREE.TorusGeometry(0.045,0.012,6,16), accent, 0,1.2,0, Math.PI/2);
+  add(new THREE.CylinderGeometry(0.03,0.036,0.08,8), skin, 0,1.24,0);
+  // brazos (sin mangas) y mangas sueltas con volantes
   const arms = [];
   for (const s of [-1,1]) {
-    const p = new THREE.Group(); p.position.set(0.13*s,1.14,0); body.add(p);
-    add(new THREE.CylinderGeometry(0.034,0.028,0.4,8), skin, 0,-0.2,0, 0,0,0, p);
-    add(new THREE.SphereGeometry(0.035,8,8), skin, 0,-0.41,0, 0,0,0, p);
+    const p = grp(0.13*s,1.14,0);
+    add(new THREE.SphereGeometry(0.04,10,8), skin, 0,0,0, 0,0,0, p);
+    add(new THREE.CylinderGeometry(0.033,0.03,0.2,8), skin, 0,-0.1,0, 0,0,0, p);
+    add(new THREE.CylinderGeometry(0.036,0.06,0.22,12,1,true), dress, 0,-0.28,0, 0,0,0, p);
+    add(new THREE.TorusGeometry(0.06,0.009,6,14), accent, 0,-0.39,0, Math.PI/2, 0,0, p);
+    add(new THREE.TorusGeometry(0.037,0.007,6,12), accent, 0,-0.17,0, Math.PI/2, 0,0, p);
+    add(new THREE.SphereGeometry(0.032,8,8), skin, 0,-0.41,0, 0,0,0, p);
     p.rotation.z = 0.2*s; arms.push(p);
   }
-  add(new THREE.CylinderGeometry(0.012,0.008,0.12,8), dark, 0,-0.45,0.04, 0.6,0,0, arms[1]);
-  add(new THREE.SphereGeometry(0.025,8,8), accent, 0,-0.4,0.08, 0,0,0, arms[1]);
-  const head = new THREE.Group(); head.position.y = 1.36; body.add(head);
-  add(new THREE.CylinderGeometry(0.03,0.035,0.07,8), skin, 0,1.26,0);
-  add(new THREE.SphereGeometry(0.16,24,18), skin, 0,0,0, 0,0,0, head);
-  add(new THREE.SphereGeometry(0.172,24,18,0,Math.PI*2,0,Math.PI*0.52), hair, 0,0.015,-0.005, -0.28,0,0, head);
-  add(new THREE.BoxGeometry(0.3,0.07,0.05), hair, 0,0.1,0.13, 0.35,0,0, head);
-  add(new THREE.BoxGeometry(0.06,0.24,0.06), hair, -0.14,-0.06,0.07, 0,0,0.08, head);
-  add(new THREE.BoxGeometry(0.06,0.24,0.06), hair, 0.14,-0.06,0.07, 0,0,-0.08, head);
-  add(new THREE.BoxGeometry(0.3,0.62,0.07), hair, 0,-0.33,-0.12, 0.12,0,0, head);
+  // cabeza
+  const head = grp(0,1.38,0);
+  const face = add(new THREE.SphereGeometry(0.16,28,20), skin, 0,0,0, 0,0,0, head); face.scale.set(1,0.98,0.95);
+  // pelo: casquete, nuca larga, flequillo y mechones
+  add(new THREE.SphereGeometry(0.174,28,20,0,Math.PI*2,0,Math.PI*0.55), hair, 0,0.012,-0.008, -0.22,0,0, head);
+  const back = add(new THREE.SphereGeometry(0.17,20,16), hair, 0,-0.04,-0.06, 0,0,0, head); back.scale.set(1.04,1.05,0.9);
+  taperTube([[0,-0.05,-0.13],[0,-0.3,-0.17],[0,-0.6,-0.15]], 0.12, 0.05, hair, head).scale.set(1.25,1,0.5);
+  for (let i = -2; i <= 2; i++) add(new THREE.ConeGeometry(0.045,0.13,6), hair, i*0.052,0.07-Math.abs(i)*0.008,0.135-Math.abs(i)*0.012, 0.35+Math.PI,0,i*0.12, head);
+  for (const s of [-1,1]) taperTube([[0.13*s,0.04,0.07],[0.15*s,-0.12,0.08],[0.13*s,-0.3,0.06]], 0.035, 0.012, hair, head);
+  // coletas largas con lazos lilas (se balancean al cantar)
+  const tails = [];
   for (const s of [-1,1]) {
-    add(new THREE.SphereGeometry(0.06,12,10), accent, 0.17*s,0.1,-0.04, 0,0,0, head);
-    add(new THREE.CylinderGeometry(0.07,0.025,0.95,12), hair, 0.26*s,-0.4,-0.06, 0,0,0.18*s, head);
-    const e = add(new THREE.SphereGeometry(0.028,12,10), eye, 0.058*s,-0.005,0.142, 0,0,0, head); e.scale.set(1,1.45,0.5);
-    add(new THREE.SphereGeometry(0.009,6,6), white, 0.065*s,0.012,0.155, 0,0,0, head);
+    const t = grp(0.15*s,0.1,-0.05,head);
+    taperTube([[0,0,0],[0.12*s,0.02,-0.03],[0.22*s,-0.15,-0.06],[0.25*s,-0.5,-0.06],[0.22*s,-0.85,-0.03],[0.17*s,-1.08,0]], 0.06, 0.018, hair, t);
+    bow(t, 0.02*s,0.02,0.01, 0.9, s*0.6);
+    tails.push(t);
   }
-  add(new THREE.TorusGeometry(0.018,0.005,6,12,Math.PI), accent, 0,-0.075,0.148, 0,0,Math.PI, head);
-  add(new THREE.OctahedronGeometry(0.04), eye, -0.11,0.13,0.08, 0,0,0, head);
-  return {group:g, body, mats, arms, head, custom:false, mixer:null};
+  // horquillas de estrella
+  for (const [x,y,sc] of [[-0.12,0.12,0.035],[-0.07,0.15,0.025]]) { const st = add(star, accent, x,y,0.1, -0.4,0,0.2, head); st.scale.setScalar(sc); }
+  // ojos grandes de anime
+  for (const s of [-1,1]) {
+    const w = add(new THREE.SphereGeometry(0.036,14,12), white, 0.06*s,-0.005,0.135, 0,0,0, head); w.scale.set(1,1.4,0.4); w.material = holo(0xfdfcff,0xffffff,0.5);
+    const e = add(new THREE.SphereGeometry(0.03,14,12), eye, 0.06*s,-0.01,0.142, 0,0,0, head); e.scale.set(1,1.45,0.4);
+    add(new THREE.SphereGeometry(0.012,8,8), dark, 0.06*s,-0.012,0.152, 0,0,0, head).scale.set(1,1.4,0.4);
+    add(new THREE.SphereGeometry(0.009,6,6), white, 0.068*s,0.012,0.156, 0,0,0, head);
+    add(new THREE.SphereGeometry(0.005,6,6), white, 0.052*s,-0.03,0.155, 0,0,0, head);
+    add(new THREE.BoxGeometry(0.075,0.01,0.01), dark, 0.06*s,0.045,0.145, 0,0,-0.15*s, head);
+    add(new THREE.SphereGeometry(0.022,8,6), blush, 0.1*s,-0.06,0.12, 0,0,0, head).scale.set(1.3,0.6,0.3);
+  }
+  add(new THREE.TorusGeometry(0.018,0.005,6,12,Math.PI), accent, 0,-0.08,0.148, 0,0,Math.PI, head);
+  // auriculares con micrófono
+  for (const s of [-1,1]) add(new THREE.CylinderGeometry(0.035,0.035,0.03,14), accent, 0.165*s,-0.01,0, 0,0,Math.PI/2, head);
+  add(new THREE.TorusGeometry(0.175,0.008,6,24,Math.PI), lav, 0,-0.01,0, 0,0,0, head);
+  add(new THREE.TorusGeometry(0.09,0.004,6,16,Math.PI*0.45), dark, 0.09,-0.06,0.06, Math.PI/2,0,-0.5, head);
+  add(new THREE.SphereGeometry(0.012,8,6), accent, 0.035,-0.085,0.14, 0,0,0, head);
+  return {group:g, body, mats, arms, head, tails, custom:false, mixer:null};
 }
 function makeBeam(r, h) {
   const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 32, 1, true),
@@ -681,18 +731,71 @@ function loadSongs() {
   }
 }
 const mtof = m => 440*Math.pow(2,(m-69)/12);
-const BPM = 128, STEP = 60/BPM/4;
-const CHORDS = [[57,60,64],[53,57,60],[48,52,55],[55,59,62]];
-const MELODY = [
-  [76,null,76,79,76,null,74,72, 74,null,76,null,72,null,69,null],
-  [72,null,72,74,76,null,77,76, 74,null,72,null,74,null,null,null],
-  [72,null,74,76,79,null,81,79, 76,null,74,null,76,null,79,null],
-  [79,null,81,79,76,null,74,null, 74,76,74,71,74,null,null,null],
-];
-let nextT = 0, step = 0;
+// ---------------------------------------------------------------- LA CANCIÓN DE LUMI (spooky kawaii, 150 BPM)
+// Mi menor: cuqui pero un poco siniestra. Caja de música, voz de vocaloid sintetizada, arpegios chiptune,
+// bajo que hace "wobble" y percusión de reloj (tic-tac).
+const BPM = 150, STEP = 60/BPM/4;
+const NOTE = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 12*(+m[3]+1) + {C:0,D:2,E:4,F:5,G:7,A:9,B:11}[m[1]] + (m[2] ? 1 : 0); };
+const CH = {Em:[52,55,59], C:[48,52,55], G:[55,59,62], D:[50,54,57], Am:[45,48,52], B7:[47,51,54,57], Bm:[47,50,54]};
+// una línea de 16 pasos: nota, "." la alarga, "-" silencio
+function line(str, tr = 0) {
+  const tk = str.trim().split(/\s+/), out = Array(16).fill(null);
+  tk.forEach((x, i) => { if (x === '.' || x === '-') return; let len = 1; while (tk[i+len] === '.') len++; out[i] = {m: NOTE(x) + tr, len}; });
+  return out;
+}
+const SEC = {
+  intro: { ch:['Em','C','Am','B7'], box:[
+    'E5 - G5 - B5 - E6 - D6 - B5 - G5 - B5 -',
+    'C6 - G5 - E5 - G5 - C6 - D6 - E6 . . .',
+    'A5 - C6 - E6 - C6 - A5 - B5 - C6 - E6 -',
+    'D#6 . . . B5 . . . F#5 . . . D#5 . . .'].map(s => line(s)) },
+  verse: { ch:['Em','Em','C','C','G','D','Am','B7'], voice:[
+    'B4 . E5 . G5 . F#5 E5 . . B4 . E5 . F#5 G5',
+    'A5 . G5 . F#5 . E5 . . . - - B4 C5 D5 E5',
+    'G5 . G5 . E5 . C5 . D5 E5 . . G5 . E5 .',
+    'D5 . C5 . B4 . . . - - - - E5 F#5 G5 A5',
+    'B5 . A5 . G5 . D5 . G5 . A5 . B5 . D6 .',
+    'C6 . B5 . A5 . F#5 . . . D5 . F#5 . A5 .',
+    'C6 . B5 A5 . . E5 . A5 . B5 . C6 . . .',
+    'B5 . . . A5 . G5 . F#5 . . . D#5 . . .'].map(s => line(s)) },
+  pre: { ch:['Am','Am','C','B7'], voice:[
+    'E5 - E5 - E5 - F#5 G5 - G5 - F#5 E5 - - -',
+    'A5 - A5 - A5 - B5 C6 - C6 - B5 A5 - - -',
+    'G5 . E5 . G5 . E5 . C6 . B5 . A5 . G5 .',
+    'F#5 . . . D#5 . . . B4 . . . - - - -'].map(s => line(s)) },
+  chorus: { ch:['C','D','Bm','Em','C','D','B7','Em'], voice:[
+    'E6 . D6 . E6 . G6 . E6 . D6 . C6 . . .',
+    'D6 . C6 . D6 . F#6 . A6 . F#6 . D6 . . .',
+    'B5 . D6 . F#6 . . . E6 . D6 . B5 . A5 .',
+    'B5 . . . G5 . E5 . - - E6 . D6 . B5 .',
+    'E6 . D6 . E6 . G6 . E6 . D6 . C6 . . .',
+    'D6 . C6 . D6 . E6 . F#6 . G6 . A6 . . .',
+    'B6 . A6 . F#6 . D#6 . F#6 . A6 . B6 . . .',
+    'G6 . F#6 . E6 . . . . . . . - - - -'].map(s => line(s, -12)) },
+  brk: { ch:['Em','Em','C','B7'], box:[
+    'E6 - D#6 - E6 - B5 - C6 - B5 - G5 - - -',
+    'E6 - D#6 - E6 - G6 - F#6 - D#6 - B5 - - -',
+    'C6 - B5 - G5 - E5 - G5 - B5 - C6 - E6 -',
+    'D#6 . . . F#6 . . . B6 . . . - - - -'].map(s => line(s)) },
+};
+const ORDER = ['intro','verse','pre','chorus','brk','verse','pre','chorus','chorus'];
+const SONG = []; ORDER.forEach(k => SEC[k].ch.forEach((c, i) => SONG.push({sec:k, ch:CH[c], i, n:SEC[k].ch.length, voice:SEC[k].voice && SEC[k].voice[i], box:SEC[k].box && SEC[k].box[i]})));
+const LOOP_AT = SEC.intro.ch.length * 16;   // al acabar vuelve a la estrofa (sin intro)
+const SONG_STEPS = SONG.length * 16;
+// melodías planas para la antigua idol y Lumi.exe (todas las notas de la voz)
+const VOICE_BARS = SONG.filter(b => b.voice).map(b => b.voice);
+
+let nextT = 0, step = 0, echo, pulseWave;
 function startSynth() {
+  // eco para que la caja de música y la voz brillen
+  echo = AC.createDelay(1); echo.delayTime.value = STEP*3;
+  const fb = AC.createGain(), elp = AC.createBiquadFilter(); fb.gain.value = 0.3; elp.type = 'lowpass'; elp.frequency.value = 3200;
+  const eo = AC.createGain(); eo.gain.value = 0.45; echo.connect(elp); elp.connect(fb).connect(echo); elp.connect(eo).connect(synthGain);
+  // onda de pulso (sonido de consola antigua)
+  const n = 32, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) re[k] = 2*Math.sin(k*Math.PI*0.25)/(k*Math.PI);
+  pulseWave = AC.createPeriodicWave(re, im);
   nextT = AC.currentTime + 0.1;
-  setInterval(() => { while (nextT < AC.currentTime + 0.15) { schedStep(step, nextT); nextT += STEP; step = (step+1) % 64; } }, 25);
+  setInterval(() => { while (nextT < AC.currentTime + 0.15) { schedStep(step, nextT); nextT += STEP; step = step + 1 >= SONG_STEPS ? LOOP_AT : step + 1; } }, 25);
 }
 function tone(freq, t, dur, type, vol, dest, attack=0.005) {
   const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = freq;
@@ -704,23 +807,108 @@ function noise(t, dur, vol, type, freq, dest=sfx, q=1) {
   const g = AC.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t+dur);
   s.connect(f).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t+dur+0.05);
 }
+// ---------------- instrumentos (todo sintetizado)
+const env = (g, t, vol, att, dur) => { g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t+att); g.gain.exponentialRampToValueAtTime(0.0001, t+dur); };
+const INS = {
+  kick(t, v = 0.55) { const o = tone(160, t, 0.28, 'sine', v, synthGain); o.frequency.exponentialRampToValueAtTime(42, t+0.14); },
+  clap(t, v = 0.22) { for (let i = 0; i < 3; i++) noise(t + i*0.011, 0.14, v, 'bandpass', 1400, synthGain, 1.2); },
+  hat(t, open, v = 0.07) { noise(t, open ? 0.16 : 0.035, v, 'highpass', 8500, synthGain); },
+  // tic-tac de reloj
+  tick(t, hi, v = 0.11) { tone(hi ? 2900 : 2100, t, 0.03, 'sine', v, synthGain); noise(t, 0.015, v*0.6, 'highpass', 6000, synthGain); },
+  // caja de música: campanita con eco
+  box(t, m, len = 2, v = 0.11, creepy = false) {
+    const f = mtof(m), d = Math.min(2.2, 0.5 + len*STEP*2);
+    for (const [mul, vol, typ] of [[1, v, 'sine'], [2, v*0.35, 'sine'], [3.98, v*0.12, 'sine'], [1, v*0.25, 'triangle']]) {
+      const o = AC.createOscillator(), g = AC.createGain(); o.type = typ; o.frequency.value = f*mul*(creepy && mul === 1 ? 1.012 : 1);
+      env(g, t, vol, 0.002, d / (mul > 2 ? 3 : 1)); o.connect(g); g.connect(synthGain); g.connect(echo); o.start(t); o.stop(t + d + 0.05);
+    }
+  },
+  // voz "vocaloid": dos osciladores por formantes, con subida de tono al empezar y vibrato
+  voice(t, m, len, idx, v = 0.2) {
+    const f = mtof(m), dur = Math.max(0.12, len*STEP*0.95), vow = [[750,1250],[320,2700],[480,2100],[650,1100],[350,2400]][idx % 5];
+    const out = AC.createGain(); env(out, t, v, 0.02, dur + 0.12); out.gain.setValueAtTime(v*0.9, t + Math.max(0.03, dur - 0.04));
+    const mix = AC.createGain(); mix.gain.value = 1;
+    for (const [typ, det, vol] of [['sawtooth', 0, 0.5], ['square', 7, 0.25], ['triangle', -5, 0.8]]) {
+      const o = AC.createOscillator(), og = AC.createGain(); o.type = typ; o.detune.value = det; og.gain.value = vol;
+      o.frequency.setValueAtTime(f*0.94, t); o.frequency.exponentialRampToValueAtTime(f, t + 0.05);  // pequeño "scoop" de idol
+      if (dur > 0.25) { const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 6.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f*0.012, t + 0.25); lfo.connect(lg).connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.2); }
+      o.connect(og).connect(mix); o.start(t); o.stop(t + dur + 0.2);
+    }
+    for (const [fq, q, g] of [[vow[0], 6, 1.2], [vow[1], 9, 0.7], [3200, 4, 0.25]]) { const bp = AC.createBiquadFilter(), bg = AC.createGain(); bp.type = 'bandpass'; bp.frequency.value = fq; bp.Q.value = q; bg.gain.value = g; mix.connect(bp).connect(bg).connect(out); }
+    out.connect(synthGain); const s = AC.createGain(); s.gain.value = 0.35; out.connect(s).connect(echo);
+  },
+  // arpegio chiptune (onda de pulso)
+  arp(t, m, v = 0.035, dur = 0.08) { const o = AC.createOscillator(), g = AC.createGain(); o.setPeriodicWave(pulseWave); o.frequency.value = mtof(m); env(g, t, v, 0.002, dur); o.connect(g).connect(synthGain); o.start(t); o.stop(t + dur + 0.03); },
+  // tartamudeo "glitch": la misma nota muy rápido cayendo de tono
+  glitch(t, m) { for (let i = 0; i < 6; i++) INS.arp(t + i*STEP/3, m + 12 - i*2, 0.05, 0.035); noise(t, 0.08, 0.06, 'bandpass', 5000, synthGain, 6); },
+  // bajo con "wobble": diente de sierra por un filtro que se abre y se cierra
+  bass(t, m, dur, wob, v = 0.16) {
+    const o = AC.createOscillator(), o2 = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain();
+    o.type = 'sawtooth'; o2.type = 'square'; o.frequency.value = mtof(m); o2.frequency.value = mtof(m - 12);
+    lp.type = 'lowpass'; lp.Q.value = 9; lp.frequency.value = wob ? 420 : 900;
+    const og = AC.createGain(); og.gain.value = 0.5; o2.connect(og).connect(lp); o.connect(lp);
+    if (wob) { const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.type = 'sine'; lfo.frequency.value = BPM/60*wob; lg.gain.value = 650; lfo.connect(lg).connect(lp.frequency); lfo.start(t); lfo.stop(t + dur + 0.05); }
+    else lp.frequency.exponentialRampToValueAtTime(220, t + dur);
+    env(g, t, v, 0.006, dur); lp.connect(g).connect(synthGain); o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  },
+  // colchón siniestro
+  pad(t, ch, dur, v = 0.035) { for (const m of ch) for (const det of [-9, 9]) { const o = AC.createOscillator(), lp = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o.frequency.value = mtof(m + 12); o.detune.value = det; lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + dur*0.4); g.gain.linearRampToValueAtTime(0, t + dur); o.connect(lp).connect(g).connect(synthGain); o.start(t); o.stop(t + dur + 0.05); } },
+  // subida de ruido antes del estribillo
+  riser(t, dur) { const s = AC.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const f = AC.createBiquadFilter(), g = AC.createGain(); f.type = 'bandpass'; f.Q.value = 3; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(7000, t + dur);
+    g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.12, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.02); s.connect(f).connect(g).connect(synthGain); s.start(t); s.stop(t + dur + 0.05); },
+};
+let voiceIdx = 0;
 function schedStep(s, t) {
-  const bar = Math.floor(s/16), st = s % 16, ch = CHORDS[bar];
-  // la voz de la antigua idol: una melodía triste y desafinada por encima de todo
-  if (IDOL && IDOL.active && G.state === 'play') { const im = MELODY[(bar+2)%4][st]; if (im) { tone(mtof(im-5), t, 0.5, 'sine', 0.06, sfx, 0.05); tone(mtof(im-5)*1.012, t, 0.5, 'triangle', 0.03, sfx, 0.05); } }
+  const bar = Math.floor(s/16), st = s % 16, B = SONG[bar], ch = B.ch, last = B.i === B.n - 1;
+  // la voz de la antigua idol: la melodía de Lumi, triste y desafinada, por encima de todo
+  if (IDOL && IDOL.active && G.state === 'play') { const vb = VOICE_BARS[(bar + 3) % VOICE_BARS.length][st]; if (vb) { tone(mtof(vb.m - 5), t, vb.len*STEP + 0.3, 'sine', 0.06, sfx, 0.05); tone(mtof(vb.m - 5)*1.013, t, vb.len*STEP + 0.3, 'triangle', 0.03, sfx, 0.05); } }
   if (synthGain.gain.value < 0.01) return;
-  if (EXE) { // Lumi.exe: la canción al revés y más grave
-    if (st % 4 === 0) tone(60, t, 0.4, 'sawtooth', 0.12, synthGain);
-    const xm = MELODY[3-bar][15-st]; if (xm) { tone(mtof(xm-12), t, 0.35, 'triangle', 0.16, synthGain, 0.02); tone(mtof(xm-12)*1.03, t, 0.35, 'square', 0.03, synthGain, 0.02); }
+  if (EXE) { // Lumi.exe: la canción al revés, grave y rota
+    const vb = VOICE_BARS[VOICE_BARS.length - 1 - (bar % VOICE_BARS.length)][15 - st];
+    if (st % 8 === 0) INS.kick(t, 0.4);
+    if (st % 4 === 2) INS.tick(t, false, 0.07);
+    if (st === 0) INS.bass(t, ch[0] - 12, STEP*16, 0.5, 0.13);
+    if (vb) INS.voice(t, vb.m - 12, vb.len, voiceIdx++, 0.15);
+    if (Math.random() < 0.05) INS.glitch(t, ch[0] + 12);
     return;
   }
-  if (st % 4 === 0) { const o = tone(150, t, 0.25, 'sine', 0.55, synthGain); o.frequency.exponentialRampToValueAtTime(45, t+0.15); }
-  if (st === 4 || st === 12) noise(t, 0.18, 0.25, 'bandpass', 1800, synthGain, 0.8);
-  if (st % 4 === 2) noise(t, 0.05, 0.12, 'highpass', 8000, synthGain);
-  if ([0,3,6,8,11,14].includes(st)) tone(mtof(ch[0]-24), t, 0.2, 'sawtooth', 0.09, synthGain);
-  tone(mtof(ch[[0,1,2,1][st%4]]+12), t, 0.12, 'square', 0.035, synthGain);
-  const m = MELODY[bar][st];
-  if (m) { tone(mtof(m), t, 0.3, 'triangle', 0.16, synthGain, 0.01); tone(mtof(m)*1.005, t, 0.3, 'square', 0.03, synthGain, 0.01); }
+  const sec = B.sec;
+  if (sec === 'intro') {
+    if (st === 0) INS.pad(t, ch, STEP*16);
+    if (st % 4 === 0) INS.tick(t, st % 8 === 0);
+    if (last && st === 0) INS.riser(t, STEP*16);
+  } else if (sec === 'verse') {
+    if (st % 4 === 0) INS.kick(t);
+    if (st === 4 || st === 12) INS.clap(t);
+    if (st % 2 === 1) INS.tick(t, st % 4 === 1, 0.08);
+    if ([0,3,6,8,11,14].includes(st)) INS.bass(t, ch[0] - 12, STEP*1.6, 0);
+    INS.arp(t, ch[[0,1,2,1][st % 4]] + 12, 0.022);
+    if (B.i % 2 === 1 && st === 14) INS.box(t, ch[2] + 24, 2, 0.06);
+  } else if (sec === 'pre') {
+    if (st % 4 === 0) INS.kick(t);
+    if (st === 4 || st === 12 || (last && st >= 8 && st % 2 === 0)) INS.clap(t, last ? 0.12 + st*0.008 : 0.22);
+    INS.tick(t, st % 2 === 0, 0.06);
+    if (st === 0) INS.bass(t, ch[0] - 12, STEP*16, 1, 0.14);
+    if (st % 2 === 0) INS.arp(t, ch[(st/2) % ch.length] + 24, 0.02);
+    if (last && st === 0) INS.riser(t, STEP*16);
+  } else if (sec === 'chorus') {
+    if (st % 4 === 0) INS.kick(t, 0.6);
+    if (st === 4 || st === 12) INS.clap(t, 0.26);
+    if (st % 4 === 2) INS.hat(t, true);
+    else INS.hat(t, false);
+    if (st % 2 === 0) INS.bass(t, ch[0] - (st % 4 === 0 ? 12 : 0), STEP*2, 2, 0.15);
+    INS.arp(t, ch[[0,1,2,1,2,0,1,2][st % 8]] + 24, 0.025);
+    if (B.i % 2 === 1 && st === 14) INS.glitch(t, ch[0] + 24);
+    if (st === 0 && B.i % 4 === 0) INS.box(t, ch[0] + 24, 4, 0.07);
+  } else if (sec === 'brk') {
+    if (st === 0) { INS.kick(t, 0.5); INS.pad(t, ch, STEP*16, 0.03); INS.bass(t, ch[0] - 12, STEP*16, 0.5, 0.17); }
+    if (st % 4 === 0) INS.tick(t, st % 8 === 0, 0.09);
+    if (st === 10 || (st === 14 && B.i % 2)) INS.glitch(t, ch[0] + 12 + (st === 14 ? 7 : 0));
+    if (last && st === 8) INS.riser(t, STEP*8);
+  }
+  // melodías
+  if (B.voice) { const v = B.voice[st]; if (v) { INS.voice(t, v.m, v.len, voiceIdx++, sec === 'chorus' ? 0.22 : 0.2); if (sec === 'chorus') INS.box(t, v.m + 12, v.len, 0.035); } }
+  if (B.box) { const b = B.box[st]; if (b) INS.box(t, b.m, b.len, 0.11, sec === 'brk'); }
 }
 const SFX = {
   step(vol) { const t = AC.currentTime; noise(t, 0.18, vol, 'lowpass', 180); tone(55, t, 0.15, 'sine', vol*0.6, sfx); },
@@ -787,6 +975,8 @@ const LINES = {
   repair_ok:  ['lumi','¡Uno menos! ♪'],
   final_ready:['lumi','¡El escenario está listo! Ahora solo tenemos que llegar a las seis...'],
   final_start:['lumi','¡Son las seis! ¡Canta conmigo! ¡AHORA!'],
+  mini_on:    ['lumi','¡Canto contigo! Así se distraen... pero gasto energía. ♪'],
+  mini_off:   ['lumi','Vale... me callo para ahorrar energía. Pero ten cuidado.'],
 };
 const SPEAKERS = {lumi:'Lumi', fan:'¿¿??', foto:'¿Fotógrafa?', mgr:'Mánager', sora:'¿Sora?', exe:'L̷u̷m̷i̷.exe'};
 let subTimer = 0;
@@ -805,10 +995,14 @@ const G = {
   fan:{mode:'node', node:0, tick:6, doorT:0, blockT:0, chaseT:0, stepT:0},
   cableT:cableWait()-8, fuseT:[rand(70,95), rand(160,190)],
   panel:null, warnedLow:false, scareT:0, saidNear:false, paused:false,
-  vent:false, torchOn:false, moved:false, silentT:0, fixing:null, finale:false, inCall:false,
+  vent:false, torchOn:false, moved:false, mini:true, silentT:0, fixing:null, finale:false, inCall:false,
 };
 // Lumi protege mientras canta: sin cables sueltos, con luz, con altavoces y sin que nadie le tape la voz
 const musicOn = () => !G.cableOut && !G.blackout && !G.noPower && G.state === 'play' && !(CFG.manager && SW.speaker.off) && !(IDOL && IDOL.active);
+// la Lumi pequeña de la oficina canta (y gasta) solo si la dejas encendida
+const miniOn = () => G.mini && musicOn();
+const DRAIN = 0.075 + 0.004*(NIGHT-1); // energía por barra y segundo: se gasta como en FNAF, más cada noche
+function toggleMini() { if (G.noPower) return; G.mini = !G.mini; SFX.click(); say(G.mini ? 'mini_on' : 'mini_off'); }
 const P = playerCam.position;
 const inOffice = () => region(P.x, P.z) === 'office';
 
@@ -819,25 +1013,44 @@ const keys = {};
 let locked = false;
 const canvas = $('c');
 const canLock = 'requestPointerLock' in canvas;
-const mouseFree = () => G.panel === 'cables';
+// el ratón se queda SIEMPRE atrapado mientras juegas (también en los cables, con un cursor virtual)
+const mouseFree = () => false;
+let lockWait = null;
 function lock() {
-  if (!canLock || locked) return;
-  try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(()=>{}); } catch(e) {}
+  if (!canLock || locked) return Promise.resolve(locked || !canLock);
+  return new Promise(res => {
+    let done = false; const fin = ok => { if (done) return; done = true; lockWait = null; res(ok); };
+    lockWait = fin; setTimeout(() => fin(locked), 600);
+    try { const r = canvas.requestPointerLock(); if (r && r.then) r.then(() => fin(true), () => fin(false)); } catch(e) { fin(false); }
+  });
 }
 document.addEventListener('pointerlockchange', () => {
   locked = document.pointerLockElement === canvas;
-  if (!locked && G.state === 'play' && !G.paused && !mouseFree()) { G.paused = true; $('pause').style.display = 'flex'; }
+  if (lockWait) lockWait(locked);
+  if (locked && G.paused) unpause();
+  if (!locked && G.state === 'play' && !G.paused) { G.paused = true; $('pausehint').textContent = ''; $('pause').style.display = 'flex'; }
 });
-canvas.addEventListener('mousedown', () => { if (G.state === 'play' && !G.paused && !mouseFree()) lock(); });
+document.addEventListener('pointerlockerror', () => { if (lockWait) lockWait(false); });
+function unpause() { G.paused = false; $('pause').style.display = 'none'; clock.getDelta(); }
+// cualquier clic o tecla vuelve a atrapar el ratón si se había escapado
+addEventListener('mousedown', e => {
+  if (G.state !== 'play' || G.paused) return;
+  if (!locked) { if (!e.target.closest || !e.target.closest('button')) lock(); return; }
+  if (G.cams && !G.panel && e.button === 0) setCam((G.cam + 1) % secCams.length);   // en las cámaras: clic = siguiente
+  if (G.cams && !G.panel && e.button === 2) setCam((G.cam + secCams.length - 1) % secCams.length);
+});
+addEventListener('contextmenu', e => { if (G.state === 'play') e.preventDefault(); });
 // La cámara SIEMPRE gira al mover el ratón (aunque el navegador no deje bloquearlo).
-// Si está bloqueado, mejor: el cursor no se sale de la ventana.
 addEventListener('mousemove', e => {
-  if (G.state !== 'play' || G.paused || G.cams || mouseFree()) return;
+  if (G.state !== 'play' || G.paused || G.cams || G.panel === 'cables') return;
   const mx = Math.max(-120, Math.min(120, e.movementX || 0)), my = Math.max(-120, Math.min(120, e.movementY || 0)); // evita saltos raros
   G.yaw -= mx * 0.0022; G.pitch = Math.max(-1.3, Math.min(1.3, G.pitch - my * 0.0022));
 });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-$('resumebtn').onclick = () => { G.paused = false; $('pause').style.display = 'none'; lock(); clock.getDelta(); };
+$('resumebtn').onclick = () => {
+  if (!canLock) return unpause();
+  lock().then(ok => { if (ok || locked) unpause(); else $('pausehint').textContent = 'El navegador tarda un segundo en dejar atrapar el ratón. Espera un momento y pulsa "Seguir" otra vez.'; });
+};
 $('startbtn').onclick = () => {
   $('title').style.display = 'none'; $('hud').style.display = 'block';
   initAudio(); G.state = 'play'; lock();
@@ -848,6 +1061,7 @@ addEventListener('keydown', e => {
   if (['Tab','Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (G.state !== 'play' || G.paused) return;
+  if (!locked && canLock && e.code !== 'Escape') lock();
   const k = e.key.toLowerCase();
   // en los minijuegos de flechas, WASD también vale; mantener pulsada una tecla no cuenta
   const arrow = {ArrowLeft:'ArrowLeft',ArrowRight:'ArrowRight',ArrowUp:'ArrowUp',ArrowDown:'ArrowDown',KeyA:'ArrowLeft',KeyD:'ArrowRight',KeyW:'ArrowUp',KeyS:'ArrowDown'}[e.code];
@@ -862,6 +1076,7 @@ addEventListener('keydown', e => {
   else if (k === 'e') interact();
   else if (k === 'r') startRhythm();
   else if (k === 'q') toggleVent();
+  else if (k === 'l') toggleMini();
   else if (k === 'f' && !G.cams) { G.torchOn = !G.torchOn; SFX.click(); }
 });
 document.querySelectorAll('#cambtns button').forEach(b => b.onclick = () => setCam(+b.dataset.cam));
@@ -903,7 +1118,7 @@ const CBW = 420, CBH = 300, CLX = 40, CRX = CBW - 40;
 const cY = i => (i + 0.5) * CBH / CABLE_N;
 function openCables() {
   G.panel = 'cables'; $('cablepanel').style.display = 'block';
-  if (document.pointerLockElement) document.exitPointerLock(); // soltar el ratón para arrastrar
+  vcur.x = CBW/2; vcur.y = CBH/2; // el ratón sigue bloqueado: cursor virtual
   const order = [...Array(CABLE_N).keys()].sort(()=>Math.random()-.5); // order[enchufe] = color
   cableState = {order, done:new Array(CABLE_N).fill(false), drag:null, t:8 + CABLE_N*1.5};
   renderCables();
@@ -927,28 +1142,41 @@ function renderCables() {
   // puntas de cable sueltas (izquierda)
   for (let c=0;c<CABLE_N;c++) { const y = cY(c), col = hex(CABLE_COLS[c]), held = s.drag && s.drag.i === c;
     svg += `<circle cx="${CLX}" cy="${y}" r="15" fill="${col}" stroke="${s.done[c]||held?'#222':'#fff'}" stroke-width="3" opacity="${s.done[c]?0.45:1}"/>`; }
+  if (locked) svg += `<g transform="translate(${vcur.x} ${vcur.y})"><path d="M0 0 L0 20 L5 15 L9 24 L13 22 L9 13 L16 13 Z" fill="#fff" stroke="#000" stroke-width="1.5"/></g>`;
   $('cablesvg').innerHTML = svg;
 }
 function cablePos(e) { const b = $('cablesvg').getBoundingClientRect(); return {x:(e.clientX-b.left)*CBW/b.width, y:(e.clientY-b.top)*CBH/b.height}; }
-$('cablesvg').addEventListener('pointerdown', e => {
-  if (G.panel !== 'cables' || !cableState) return;
-  const p = cablePos(e);
-  for (let c=0;c<CABLE_N;c++) if (!cableState.done[c] && Math.hypot(p.x-CLX, p.y-cY(c)) < 28) {
-    cableState.drag = {i:c, x:p.x, y:p.y}; $('cablesvg').setPointerCapture(e.pointerId); $('cablebox').style.cursor = 'grabbing'; SFX.click(); renderCables(); return; }
-});
-$('cablesvg').addEventListener('pointermove', e => {
-  if (!cableState || !cableState.drag) return;
-  const p = cablePos(e); cableState.drag.x = Math.max(0, Math.min(CBW, p.x)); cableState.drag.y = Math.max(0, Math.min(CBH, p.y)); renderCables();
-});
-$('cablesvg').addEventListener('pointerup', e => {
+// el ratón sigue bloqueado: en los cables se mueve un cursor virtual dentro del panel
+const vcur = {x:CBW/2, y:CBH/2};
+function cableDown(p) {
+  if (G.panel !== 'cables' || !cableState) return false;
+  for (let c=0;c<CABLE_N;c++) if (!cableState.done[c] && Math.hypot(p.x-CLX, p.y-cY(c)) < 30) {
+    cableState.drag = {i:c, x:p.x, y:p.y}; $('cablebox').style.cursor = 'grabbing'; SFX.click(); renderCables(); return true; }
+  return false;
+}
+function cableMove(p) { if (!cableState || !cableState.drag) return; cableState.drag.x = Math.max(0, Math.min(CBW, p.x)); cableState.drag.y = Math.max(0, Math.min(CBH, p.y)); }
+function cableUp(p) {
   const s = cableState; if (!s || !s.drag) return;
-  const p = cablePos(e), i = s.drag.i; s.drag = null; $('cablebox').style.cursor = '';
-  let r = -1; for (let k=0;k<CABLE_N;k++) if (Math.hypot(p.x-CRX, p.y-cY(k)) < 30) r = k;
+  const i = s.drag.i; s.drag = null; $('cablebox').style.cursor = '';
+  let r = -1; for (let k=0;k<CABLE_N;k++) if (Math.hypot(p.x-CRX, p.y-cY(k)) < 32) r = k;
   if (r >= 0 && s.order[r] === i) {
     s.done[i] = true; SFX.click(); renderCables();
-    if (s.done.every(Boolean)) { SFX.good(); setTimeout(()=>{ closePanel(); if (G.fixing !== null) repairDone(); else { G.cableOut = false; G.cableT = cableWait(); say('cable_ok'); } lock(); }, 250); }
+    if (s.done.every(Boolean)) { SFX.good(); setTimeout(()=>{ closePanel(); if (G.fixing !== null) repairDone(); else { G.cableOut = false; G.cableT = cableWait(); say('cable_ok'); } }, 250); }
   } else { if (r >= 0) { SFX.spark(); s.t -= 1.5; flash(0.25,'#ff0'); } renderCables(); }
+}
+// sin bloqueo (por si el navegador no deja): ratón normal
+$('cablesvg').addEventListener('pointerdown', e => { if (locked) return; if (cableDown(cablePos(e))) $('cablesvg').setPointerCapture(e.pointerId); });
+$('cablesvg').addEventListener('pointermove', e => { if (locked) return; cableMove(cablePos(e)); renderCables(); });
+$('cablesvg').addEventListener('pointerup', e => { if (locked) return; cableUp(cablePos(e)); });
+// con bloqueo: cursor virtual
+addEventListener('mousemove', e => {
+  if (G.panel !== 'cables' || !locked) return;
+  const b = $('cablesvg').getBoundingClientRect(), k = CBW / (b.width || CBW);
+  vcur.x = Math.max(0, Math.min(CBW, vcur.x + e.movementX*k)); vcur.y = Math.max(0, Math.min(CBH, vcur.y + e.movementY*k));
+  cableMove(vcur); renderCables();
 });
+addEventListener('mousedown', e => { if (G.panel === 'cables' && locked && e.button === 0) cableDown(vcur); });
+addEventListener('mouseup', e => { if (G.panel === 'cables' && locked && e.button === 0) cableUp(vcur); });
 function closePanel() { for (const p of ['cablepanel','qtepanel','rhythmpanel']) $(p).style.display = 'none'; G.panel = null; }
 
 // ================================================================ FUSIBLES
@@ -970,7 +1198,7 @@ function qteKey(k) {
 
 if (MUTE) window.__t = { G, P, openCables, startQte, startRhythm, toggleDoor, walkable, clearLine, get cs(){ return cableState; }, get qte(){ return qte; }, get rh(){ return rh; },
   fan: () => fan.group.position, moveFan: n => moveFan(n, true), chase: () => startChase(), run: (s, dt=1/60) => { for (let i=0;i<s/dt && G.state==='play';i++) update(dt); } }; // solo para mis pruebas en silencio
-if (MUTE) setTimeout(() => { Object.defineProperty(window.__t, 'photoHits', {get:()=>photoHits}); Object.assign(window.__t, { frames:(s,dt=1/60)=>{ for (let i=0;i<s/dt && G.state==='play';i++) { T+=dt; update(dt); animate(dt); } }, CFG, NIGHT, SAVE, ventAtk, LURK, MGR, IDOL, EXE, SW, REPAIRS, ITEMS, mgr, nearestUse, interact, toggleVent, cutSpeaker, setCam, toggleCams, win, repairDone, torchOnVent, musicOn, navStep, fanC, lumiBig }); }, 0);
+if (MUTE) setTimeout(() => { Object.defineProperty(window.__t, 'photoHits', {get:()=>photoHits}); Object.assign(window.__t, { frames:(s,dt=1/60)=>{ for (let i=0;i<s/dt && G.state==='play';i++) { T+=dt; update(dt); animate(dt); } }, CFG, NIGHT, SAVE, ventAtk, LURK, MGR, IDOL, EXE, SW, REPAIRS, ITEMS, mgr, nearestUse, interact, toggleVent, cutSpeaker, setCam, toggleCams, win, repairDone, torchOnVent, musicOn, navStep, fanC, lumiBig, fakeLock: v => { locked = v; }, get cableN(){ return CABLE_N; }, cY, CLX, CRX, vcur }); }, 0);
 
 // ================================================================ RITMO DE PÁNICO
 let rh = null;
@@ -979,7 +1207,7 @@ function startRhythm(opts) {
   const fin = !!(opts && opts.final); // el gran ritmo del concierto final (noche 7)
   if (!fin && (!CFG.fan || G.fan.mode !== 'node' || G.fan.node !== 3 || !inOffice())) { flash(0.1,'#88f'); return; }
   if (G.cams) toggleCams();
-  const beat = 60/BPM, cnt = fin ? 16 : 8, gap = fin ? 1.0 : 1.25;
+  const beat = 60/128, cnt = fin ? 16 : 8, gap = fin ? 1.0 : 1.25;
   // usa el reloj real, así va bien aunque el juego vaya a pocos FPS
   rh = {t:0, start:performance.now(), fin, cnt, need: fin ? 11 : Math.min(7, 4 + Math.ceil(NIGHT/2)),
         notes:Array.from({length:cnt},(_,i)=>({time:1.6+i*beat*gap, lane:Math.floor(Math.random()*4), hit:false, miss:false})), hits:0};
@@ -1063,7 +1291,7 @@ function fanUpdate(dt) {
   if (preg === 'stage' && dist < 7) { startChase(); return; }
   if (f.node === 3) {
     if (G.door) { f.blockT += dt; if (f.blockT > 5.5) { say('fan_leave'); moveFan(1); } }
-    else if (G.panel !== 'rhythm') { f.doorT -= dt; if (f.doorT <= 0) { f.mode = 'chase'; f.chaseT = 0; } }
+    else if (G.panel !== 'rhythm') { f.doorT -= dt * (miniOn() ? 0.55 : 1); if (f.doorT <= 0) { f.mode = 'chase'; f.chaseT = 0; } }
     return;
   }
   f.tick -= dt; if (f.tick > 0) return; f.tick = rand(4.5,6);
@@ -1157,7 +1385,7 @@ function ventUpdate(dt) {
     if (a.stage < 3) {
       a.tick -= dt; if (a.tick > 0) continue;
       a.tick = Math.max(2.5, rand(5, 8) - a.lvl*0.12);
-      const p = (0.18 + a.lvl*0.025) * (musicOn() ? 0.75 : 1.4);
+      const p = (0.18 + a.lvl*0.025) * (musicOn() ? 0.75 : 1.4) * (miniOn() ? 0.7 : 1);
       if (Math.random() < p) {
         a.stage++;
         if (a.stage === 3) { a.t = Math.max(3, 7.5 - a.lvl*0.12); a.block = 0; a.light = 0; say(a.kind === 'foto' ? 'foto_vent' : 'club_vent'); }
@@ -1168,7 +1396,7 @@ function ventUpdate(dt) {
     atVent = true;
     if (G.vent) { a.block += dt; if (a.block > 4) { a.stage = 0; a.tick = rand(9, 14); placeVentAtk(a); say(a.kind === 'foto' ? 'foto_leave' : 'club_leave'); } continue; }
     if (a.kind === 'foto' && torchOnVent()) { a.light += dt; if (a.light > 1.1) { a.stage = 0; a.tick = rand(10, 15); placeVentAtk(a); SFX.good(); say('foto_leave'); } continue; }
-    a.t -= dt;
+    a.t -= dt * (miniOn() ? 0.65 : 1);   // la Lumi pequeña le distrae
     if (a.t <= 0) {
       if (a.kind === 'foto') { a.stage = 0; a.tick = rand(9, 13); placeVentAtk(a); blindT = 4; photoHits++; SFX.flashBoom(); say('foto_flash');
         if (photoHits >= 2) return jumpscare('La fotógrafa consiguió su exclusiva...', photo, 1.6); }
@@ -1401,7 +1629,7 @@ function enemiesUpdate(dt) {
 
 // ---------- Llamadas al empezar cada noche
 const CALLS = {
-  1:['¿Hola? ¿Se oye? Bienvenido a tu primer turno en la agencia.', 'Soy el vigilante de antes. Te dejo unos consejos, ¿vale?', 'Lumi, el holograma, canta toda la noche. Mientras canta, lo que anda por los pasillos va... más lento.', 'Si se suelta un cable o salta un fusible, corre a mantenimiento. Y vuelve rápido.', 'Ah, y si alguien llama a tu puerta... no abras. Buena suerte.'],
+  1:['¿Hola? ¿Se oye? Bienvenido a tu primer turno en la agencia.', 'Soy el vigilante de antes. Te dejo unos consejos, ¿vale?', 'Lumi, el holograma, canta toda la noche. Mientras canta, lo que anda por los pasillos va... más lento.', 'Si se suelta un cable o salta un fusible, corre a mantenimiento. Y vuelve rápido.', 'Ojo con la energía: las dos Lumis gastan cantando. Si vas justo, calla a la pequeña con la L... pero distraerá menos.', 'Ah, y si alguien llama a tu puerta... no abras. Buena suerte.'],
   2:['¡Sobreviviste! Sabía que podías.', 'Hoy viene alguien nuevo: una fotógrafa. Se mete por los conductos.', 'Escucha el clic de su cámara. Cuando esté en la rejilla, apúntale con la linterna. Tecla F.', 'También puedes cerrar el conducto con la Q... pero gasta energía.', 'Si te hace dos fotos... bueno. No dejes que te haga dos fotos.'],
   3:['Noche tres. Hoy viene el mánager. Recortes, dice.', 'Va apagando cosas: los altavoces, las cámaras, las luces del pasillo.', 'Tendrás que salir a encenderlas. Pero que no te vea fuera de la oficina.', 'Si Lumi se queda sin música mucho rato... se apaga. Del todo.', 'No le mires a la cara. Bueno, no tiene. Pero ya me entiendes.'],
   4:['Hoy es raro. Hay alguien más cantando en el edificio.', 'Se llamaba Sora. Era la idol de aquí, antes de Lumi.', 'Cuando canta, tapa la voz de Lumi y el fan deja de ir lento.', 'Búscala en las cámaras y corta ese altavoz con la X. Rápido.', 'Y el de las gafas ha vuelto. Ya lo conoces.'],
@@ -1447,12 +1675,13 @@ function buildTitle() {
              ['<kbd>ESPACIO</kbd>', CFG.final ? 'Persiana (esta noche está rota)' : 'Persiana de la oficina (gasta energía)']];
   if (CFG.foto || CFG.club) k.push(['<kbd>Q</kbd>', 'Cerrar el conducto de ventilación (gasta energía)']);
   k.push(['<kbd>F</kbd>', 'Linterna']);
+  k.push(['<kbd>L</kbd>', 'Lumi pequeña de la oficina: canta para distraer a los monstruos (gasta energía)']);
   if (CFG.idol) k.push(['<kbd>X</kbd>', 'Cortar el altavoz que estás viendo en la cámara']);
   if (CFG.fan) k.push(['<kbd>R</kbd>', 'Ritmo de pánico: cuando el fan esté en tu puerta, canta con Lumi para echarlo']);
   $('titlekeys').innerHTML = k.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
   const customOpen = ALL || SAVE.beaten.includes(5);
   $('custombtn').disabled = !customOpen; if (!customOpen) { $('custombtn').textContent = '🔒 Noche personalizada'; $('custombtn').title = 'Supera la noche 5'; }
-  const h = ['<kbd>WASD</kbd> moverse', '<kbd>E</kbd> usar', '<kbd>TAB</kbd> cámaras', '<kbd>ESPACIO</kbd> persiana', '<kbd>F</kbd> linterna'];
+  const h = ['<kbd>WASD</kbd> moverse', '<kbd>E</kbd> usar', '<kbd>TAB</kbd> cámaras (clic = siguiente)', '<kbd>ESPACIO</kbd> persiana', '<kbd>L</kbd> Lumi pequeña', '<kbd>F</kbd> linterna'];
   if (CFG.foto || CFG.club) h.push('<kbd>Q</kbd> conducto'); if (CFG.idol) h.push('<kbd>X</kbd> cortar altavoz'); if (CFG.fan) h.push('<kbd>R</kbd> ritmo');
   $('hints').innerHTML = h.join(' · ');
 }
@@ -1551,6 +1780,8 @@ function loop() {
   T += dt;
   if (G.state === 'play') update(dt);
   if (G.state === 'scare') updateScare(dt);
+  if (G.state !== 'play' && hudCache.clk !== 0) { hudCache.clk = 0; $('clickto').style.display = 'none'; }
+  if (G.state === 'play') hudCache.clk = 1;
   animate(dt);
   renderer.render(scene, (G.cams && G.state === 'play') ? secCams[G.cam].cam : playerCam);
   if (G.cams) drawNoise();
@@ -1581,9 +1812,9 @@ function update(dt) {
   G.moved = false;
   movePlayer(dt);
   if (G.cams && !inOffice()) toggleCams();
-  let use = 1 + (G.cams?1:0) + (G.door?2:0) + (G.vent?2:0) + (G.torchOn && inOffice() ? 1 : 0) + (musicOn()?1:0);
+  let use = 1 + (G.cams?1:0) + (G.door?2:0) + (G.vent?2:0) + (G.torchOn && inOffice() ? 1 : 0) + (musicOn()?1:0) + (miniOn()?1:0);
   if (G.blackout) use = 1;
-  if (!G.noPower) { G.power -= dt * use * 0.085; if (G.power <= 0) { G.power = 0; G.noPower = true; G.door = false; G.vent = false; SFX.power(); if (G.cams) toggleCams(); } }
+  if (!G.noPower) { G.power -= dt * use * DRAIN; if (G.power <= 0) { G.power = 0; G.noPower = true; G.door = false; G.vent = false; G.mini = false; SFX.power(); if (G.cams) toggleCams(); } }
   if (G.power < 20 && !G.warnedLow) { G.warnedLow = true; say('lowpower'); }
   if (!G.cableOut && !G.blackout && !G.noPower) { G.cableT -= dt; if (G.cableT <= 0) { G.cableOut = true; SFX.spark(); say('cable'); } }
   if (G.fuseT.length && G.time > G.fuseT[0] && !G.blackout && !G.noPower && !G.panel) {
@@ -1613,8 +1844,8 @@ function update(dt) {
   setH('vt', (CFG.foto || CFG.club) ? (G.vent ? 'Conducto: CERRADO' : 'Conducto: abierto') : '');
   setH('where', REGION_NAME[region(P.x,P.z)]);
   setH('pw', `Energía: ${Math.ceil(G.power)}%`); $('pw').style.color = G.power < 20 ? '#f66' : '#fff';
-  setH('usage', [1,2,3,4,5].map(i=>`<span class="bar ${i<=use?'':'off'}" style="${i>3&&i<=use?'background:#f55':''}"></span>`).join(''));
-  setH('mus', musicOn() ? '♪ Música: ON' : '✖ Música: OFF'); $('mus').style.color = musicOn() ? '#c9b0ff' : '#f66';
+  setH('usage', [1,2,3,4,5,6].map(i=>`<span class="bar ${i<=use?'':'off'}" style="${i>3&&i<=use?'background:#f55':''}"></span>`).join(''));
+  setH('mus', musicOn() ? (miniOn() ? '♪ Cantan: 2 Lumis' : '♪ Canta: 1 Lumi') : '✖ Música: OFF'); $('mus').style.color = musicOn() ? '#c9b0ff' : '#f66';
   setH('dr', G.door ? 'Persiana: CERRADA' : 'Persiana: abierta');
   const al = [];
   if (G.cableOut) al.push('CABLE SUELTO — ve a mantenimiento');
@@ -1651,7 +1882,9 @@ function updateScare(dt) {
 function animate(dt) {
   const beat = T * BPM / 60;
   const on = EXE ? true : (musicOn() || G.state === 'title');   // Lumi.exe canta siempre (al revés)
+  const onAll = on;
   for (const L of lumis) {
+    const on = onAll && (!!EXE || L !== lumiMini || G.mini || G.state !== 'play'); // la pequeña calla si la apagas (L)
     const glitch = EXE ? (Math.random() < 0.12 ? 0.25 : 0.85) : !on ? (Math.random() < 0.15 ? 0.5 : 0.03) : (Math.random() < 0.01 ? 0.3 : 0.88);
     L.mats.forEach(m => { m.opacity = glitch; m.emissiveIntensity = (m.userData.base||0) * (on ? 1 + 0.35*Math.max(0,Math.cos(beat*Math.PI*2)) : 0.4); });
     if (L.mixer) L.mixer.update(on ? dt : 0);
@@ -1660,13 +1893,14 @@ function animate(dt) {
       L.arms[0].rotation.z = -0.3 - 0.5*Math.abs(Math.sin(beat*Math.PI));
       L.arms[1].rotation.x = -1.2 + 0.15*Math.sin(beat*Math.PI*2); L.arms[1].rotation.z = 0.25;
       L.head.rotation.z = 0.12*Math.sin(beat*Math.PI); L.head.rotation.y = 0;
+      if (L.tails) L.tails.forEach((tl,i) => { tl.rotation.z = (i ? 1 : -1) * 0.06 * Math.sin(beat*Math.PI + 0.6); tl.rotation.x = 0.04*Math.sin(beat*Math.PI*2); });
     } else { L.head.rotation.z = 0.5; L.head.rotation.y = 0.3*Math.sin(T*0.5); L.arms[0].rotation.z = -0.1; L.arms[1].rotation.x = 0; }
   }
   if (G.state !== 'scare' || G.scareObj !== lumiBig.group)
     lumiBig.group.position.y = (EXE ? EXE_SPOTS[EXE.spot][1] : 0.8) + (on ? 0.04*Math.abs(Math.sin(beat*Math.PI)) : 0);
   lumiMini.group.position.y = 0.98 + (on ? 0.01*Math.abs(Math.sin(beat*Math.PI)) : 0);
   beamBig.material.opacity = on ? 0.1 + 0.04*Math.sin(beat*Math.PI*2) : 0.01;
-  beamMini.material.opacity = on ? 0.12 : 0.01;
+  beamMini.material.opacity = (on && (G.mini || G.state !== 'play')) ? 0.12 : 0.01;
   projRing.material.color.setHex(on ? 0xb79cff : 0x331111);
   holoGlow.intensity = on ? 1.6 : 0.1;
   stagePink.intensity = on ? 3 + 3*Math.max(0,Math.sin(beat*Math.PI)) : 0.3;

@@ -4,8 +4,12 @@
 - **WASD** moverse · **Shift** correr · **Ratón** mirar (haz clic en el juego para capturar el ratón; **ESC** pausa)
 - **E** usar: cables y fusibles (sala de mantenimiento), interruptores, arreglos del escenario y objetos
 - **TAB / 1-5** cámaras (solo desde la oficina) · **ESPACIO** persiana · **R** ritmo de pánico
-- **Q** cerrar el conducto · **F** linterna · **X** cortar el altavoz que ves en la cámara
+- **Q** cerrar el conducto · **F** linterna · **X** cortar el altavoz que ves en la cámara · **L** callar/encender a la Lumi pequeña
 - **Enter** saltar la llamada del principio
+- En las cámaras: **clic** = siguiente cámara (clic derecho = anterior). El ratón se queda atrapado todo el rato; en los cables sale un cursor dentro del panel.
+
+## ⚡ Energía (como en FNAF)
+Se gasta siempre: luces (1 barra) + Lumi del escenario cantando (1) + Lumi pequeña de la oficina (1, la puedes callar con **L**). La persiana, el conducto, las cámaras y la linterna gastan más. La Lumi pequeña distrae a los monstruos de la puerta y del conducto, así que callarla ahorra pero es más peligroso. Cada noche se gasta un poco más rápido.
 
 ## Las noches
 1. **El Fan**: ciérrale la persiana o canta con Lumi (R).
@@ -21,10 +25,12 @@ Truco para probar: añade `?todo` al enlace para tener todo desbloqueado.
 
 ## 📞 Llamadas
 Cada noche empieza con una llamada. Si quieres ponerle voz, guárdala como `voces/llamada1.mp3` … `voces/llamada7.mp3` (el texto sale en pantalla igual).
-## 🧊 Modelo 3D de Lumi (Tripo)
+## 🧊 Modelo 3D de Lumi
+Lumi ya viene hecha con código (coletas, lazos, falda, botas y auriculares). Si algún día tienes un modelo propio:
 Exporta el modelo como **GLB** y guárdalo como `modelos/lumi.glb`. El juego lo carga solo (lo escala, le da brillo de holograma y, si trae animación, la reproduce). Si no está, usa la Lumi de bloques.
 
 ## 🎵 Canciones de Lumi
+El juego trae su propia canción hecha con código (spooky kawaii, 150 BPM). Si quieres usar las tuyas:
 Mete tus canciones en la carpeta `canciones/` con estos nombres:
 
     canciones/cancion1.mp3
