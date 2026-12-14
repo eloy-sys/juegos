@@ -1,12 +1,26 @@
-# LUMI: Night Shift (título provisional) — Noche 1
+# LUMI: Turno de Noche — 7 noches
 
 ## Cómo jugar
 - **WASD** moverse · **Shift** correr · **Ratón** mirar (haz clic en el juego para capturar el ratón; **ESC** pausa)
-- **E** usar: cables y fusibles están en la **sala de mantenimiento** (pasillo, puerta de la izquierda)
-- **TAB / 1-4** cámaras (solo desde la oficina) · **ESPACIO** persiana · **R** ritmo de pánico
+- **E** usar: cables y fusibles (sala de mantenimiento), interruptores, arreglos del escenario y objetos
+- **TAB / 1-5** cámaras (solo desde la oficina) · **ESPACIO** persiana · **R** ritmo de pánico
+- **Q** cerrar el conducto · **F** linterna · **X** cortar el altavoz que ves en la cámara
+- **Enter** saltar la llamada del principio
 
-Si la música para, el fan acelera. Si te ve fuera de la oficina, **te persigue**: corre a la oficina y cierra la persiana.
+## Las noches
+1. **El Fan**: ciérrale la persiana o canta con Lumi (R).
+2. **La Fotógrafa**: va por los conductos (cámara 5). Cuando esté en la rejilla, apúntale con la linterna (F) o cierra el conducto (Q). Dos fotos = fin.
+3. **El Mánager**: apaga altavoces, cámaras y luces. Sal a encenderlos (E) sin que te vea.
+4. **La Antigua Idol**: canta por los altavoces y tapa a Lumi. Búscala en las cámaras y córtala con X.
+5. **El Club de Fans**: uno por el pasillo, uno por el conducto (solo Q) y uno escondido en mantenimiento (mira la cámara 4 antes de ir).
+6. **Lumi.exe**: si no está en ninguna cámara, NO TE MUEVAS. Si sale en tu puerta, cierra.
+7. **El Último Concierto**: todos vuelven y la persiana está rota. Arregla focos, proyector y altavoces del escenario y a las 6 canta con Lumi.
 
+Superar una noche desbloquea la siguiente (se guarda en el navegador). Al superar la 5 se desbloquea la **noche personalizada**. Hay **10 objetos** escondidos (menú Extras).
+Truco para probar: añade `?todo` al enlace para tener todo desbloqueado.
+
+## 📞 Llamadas
+Cada noche empieza con una llamada. Si quieres ponerle voz, guárdala como `voces/llamada1.mp3` … `voces/llamada7.mp3` (el texto sale en pantalla igual).
 ## 🧊 Modelo 3D de Lumi (Tripo)
 Exporta el modelo como **GLB** y guárdalo como `modelos/lumi.glb`. El juego lo carga solo (lo escala, le da brillo de holograma y, si trae animación, la reproduce). Si no está, usa la Lumi de bloques.
 
@@ -46,3 +60,30 @@ Guarda cada frase como mp3 en la carpeta `voces/` con el nombre exacto. Las que 
 | `fan_leave.mp3` | Vale... volveré... con flores... |
 | `fan_chase.mp3` | Tú... tú no eres Lumi-chan... ¡APÁRTATE! |
 | `fan_stage.mp3` | Hehehe... Lumi-chan me ha mirado... me ha mirado A MÍ... |
+
+### Frases nuevas (noches 2-7)
+| Archivo | Quién | Frase |
+|---|---|---|
+| `tip2.mp3` | Lumi | Si oyes clics de cámara... mira la rejilla del conducto y enciende la linterna con la F. |
+| `tip3.mp3` | Lumi | Si me apagan los altavoces, ¡enciéndelos rápido! Sin música... me apago. |
+| `tip4.mp3` | Lumi | Alguien está usando mis altavoces... ¡búscala en las cámaras y córtala con la X! |
+| `tip5.mp3` | Lumi | ¡Son tres! Persiana o conducto: solo puedes cerrar uno a la vez. |
+| `tip6.mp3` | Lumi.exe | n o   t e   m u e v a s (voz rota y grave) |
+| `tip7.mp3` | Lumi | ¡Arregla el escenario! Los focos, el proyector y los altavoces. |
+| `foto_near.mp3` | Lumi | Clic... clic... ¿has oído eso? Viene por los conductos... |
+| `foto_vent.mp3` | Lumi | ¡Está en la rejilla! ¡Apúntale con la linterna! |
+| `foto_leave.mp3` | Lumi | ¡Se ha ido! Odia salir movida en las fotos. |
+| `foto_flash.mp3` | Fotógrafa | ¡Sonríe! |
+| `club_vent.mp3` | Lumi | ¡Hay un fan en el conducto! ¡Ciérralo con la Q! |
+| `club_leave.mp3` | Fan | Jo... el conducto está cerrado... |
+| `club_maint.mp3` | Lumi | Cuidado... hay alguien en mantenimiento. Mira la cámara 4 antes de ir. |
+| `one_only.mp3` | Lumi | ¡Solo puedes cerrar una cosa a la vez: la persiana o el conducto! |
+| `mgr_off.mp3` | Lumi | ¡Ha apagado algo! Mira los avisos... |
+| `mgr_speaker.mp3` | Lumi | ¡Me ha apagado los altavoces! ¡Enciéndelos en el escenario! |
+| `idol_start.mp3` | Sora | ...esta canción... era mía... (cantado, triste) |
+| `idol_cut.mp3` | Lumi | ¡Ya no se oye! Gracias... |
+| `exe_door.mp3` | Lumi.exe | e s t o y   e n   t u   p u e r t a |
+| `door_broken.mp3` | Lumi | La persiana está rota... ¡si viene, tendrás que cantar conmigo! |
+| `repair_ok.mp3` | Lumi | ¡Uno menos! |
+| `final_ready.mp3` | Lumi | ¡El escenario está listo! Ahora solo tenemos que llegar a las seis... |
+| `final_start.mp3` | Lumi | ¡Son las seis! ¡Canta conmigo! ¡AHORA! |

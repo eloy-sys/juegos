@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Lumi: Night Shift (provisional)</title>
+<title>Lumi: Turno de Noche</title>
 <meta name="claude:search" content="Juego de terror en 3D en primera persona en el que eres el vigilante nocturno de una agencia de idols. Te mueves con WASD, miras cámaras, cierras una persiana y corres a la sala de mantenimiento a reparar cables y fusibles mientras una idol holográfica canta para frenar a un fan acosador. Estilo survival horror de noches, parecido a los juegos de vigilante nocturno.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
@@ -60,6 +60,23 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
 #clickto{position:fixed;left:0;right:0;bottom:120px;display:none;justify-content:center;pointer-events:none}
 #clickto span{font-size:16px;padding:6px 16px;border:1px solid #c9b0ff;border-radius:20px;background:rgba(40,25,90,.75);color:#fff}
 #cablebox{touch-action:none;user-select:none;cursor:grab}
+#blind{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+#call{position:absolute;top:110px;left:22px;width:340px;background:rgba(10,20,30,.85);border:1px solid #6cf;border-radius:10px;padding:10px 14px;display:none;font-size:15px;line-height:1.5}
+#call .who{color:#8df;font-weight:700;margin-bottom:4px}
+#call .who span{float:right;font-weight:400;color:#789;font-size:12px}
+#note{position:absolute;top:120px;left:50%;transform:translateX(-50%);max-width:520px;background:rgba(40,25,10,.92);border:1px solid #fc6;border-radius:10px;padding:12px 18px;display:none;text-align:center;font-size:16px}
+#note b{color:#fd8;display:block;margin-bottom:4px}
+#nightsel{display:flex;gap:8px;justify-content:center;margin:4px 0 8px}
+#nightsel button{width:46px;height:46px;border-radius:10px;border:2px solid #7a64c0;background:#1c1238;color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+#nightsel button.on{background:#5a3aa8;border-color:#e6dcff;box-shadow:0 0 14px #a88cff}
+#nightsel button:disabled{opacity:.35;cursor:default}
+.btn.small{font-size:16px;padding:8px 20px;margin-top:0}
+.btn:disabled{opacity:.35;cursor:default}
+#extraslist{max-width:720px;max-height:55vh;overflow:auto;text-align:left;margin-bottom:10px}
+#extraslist div{background:rgba(255,255,255,.05);border:1px solid #534;border-radius:8px;padding:8px 12px;margin:6px 0;color:#ccc}
+#extraslist b{color:#fd8}
+#customlist{display:grid;grid-template-columns:auto 260px 40px;gap:8px 14px;align-items:center;margin:10px 0 16px;text-align:left}
+#customlist input{width:100%}
 #flash{position:fixed;inset:0;background:#f00;opacity:0;pointer-events:none}
 .keys{display:grid;grid-template-columns:auto auto;gap:4px 18px;text-align:left;font-size:15px;color:#ccc;margin-top:6px}
 .keys kbd{background:#222;border:1px solid #555;border-radius:4px;padding:1px 7px;color:#fff;font-family:inherit}
@@ -79,6 +96,8 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
     <button data-cam="1">2 · Backstage</button>
     <button data-cam="2">3 · Pasillo</button>
     <button data-cam="3">4 · Mantenimiento</button>
+    <button data-cam="4">5 · Conductos</button>
+    <button id="cutbtn" style="display:none;background:#7a1f2a;border-color:#f88">✂ Cortar altavoz [X]</button>
   </div>
 </div>
 
@@ -90,13 +109,17 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
     <div>Consumo <span id="usage"></span></div>
     <div id="mus">♪ Música: ON</div>
     <div id="dr">Persiana: abierta</div>
+    <div id="vt"></div>
   </div>
   <div id="cross"></div>
   <div id="alerts"></div>
   <div id="prompt"></div>
   <div id="sub"></div>
-  <div id="hints"><kbd>WASD</kbd> moverse · <kbd>Shift</kbd> correr · <kbd>E</kbd> usar · <kbd>TAB</kbd> cámaras · <kbd>ESPACIO</kbd> persiana · <kbd>R</kbd> ritmo de pánico</div>
+  <div id="hints"></div>
+  <div id="call"><div class="who">📞 Llamada entrante <span>[ENTER] saltar</span></div><div id="calltext"></div></div>
+  <div id="note"><b id="notetitle"></b><div id="notetext"></div></div>
 </div>
+<div id="blind"></div>
 
 <div class="panel" id="cablepanel">
   <h2>Reconecta los cables</h2>
@@ -120,17 +143,33 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
 
 <div class="screen" id="title">
   <h1>LUMI</h1>
-  <h3>NIGHT SHIFT · <i>título provisional</i></h3>
-  <p><b>Noche 1 — El Fan.</b> Eres el vigilante nocturno de la agencia donde vive Lumi, una idol holográfica. Mientras ella cante, lo que se arrastra por los pasillos va más lento. Si se suelta un cable o salta un fusible, tendrás que salir de la oficina y correr a la sala de mantenimiento... y él puede estar esperándote.</p>
-  <div class="keys">
-    <span><kbd>WASD</kbd> + <kbd>Ratón</kbd></span><span>Moverte y mirar (también puedes mirar con las flechas) · <kbd>Shift</kbd> correr</span>
-    <span><kbd>E</kbd></span><span>Usar (cables y fusibles en la sala de mantenimiento)</span>
-    <span><kbd>TAB</kbd> <kbd>1</kbd>-<kbd>4</kbd></span><span>Cámaras (solo desde la oficina)</span>
-    <span><kbd>ESPACIO</kbd></span><span>Persiana de la oficina (gasta mucha energía)</span>
-    <span><kbd>R</kbd></span><span>Ritmo de pánico: cuando esté en tu puerta, canta con Lumi para echarlo</span>
-  </div>
+  <h3>TURNO DE NOCHE</h3>
+  <div id="nightsel"></div>
+  <p id="nightdesc"></p>
+  <div class="keys" id="titlekeys"></div>
   <button class="btn" id="startbtn">Empezar turno</button>
+  <div style="margin-top:12px;display:flex;gap:10px;justify-content:center">
+    <button class="btn small" id="extrasbtn">Extras</button>
+    <button class="btn small" id="custombtn">Noche personalizada</button>
+  </div>
   <p style="font-size:13px;color:#888">Usa auriculares · <kbd>ESC</kbd> para pausar</p>
+</div>
+
+<div class="screen" id="extras" style="display:none">
+  <h1 style="font-size:54px">EXTRAS</h1>
+  <h3 id="extrascount"></h3>
+  <div id="extraslist"></div>
+  <button class="btn" onclick="document.getElementById('extras').style.display='none'">Volver</button>
+</div>
+
+<div class="screen" id="custom" style="display:none">
+  <h1 style="font-size:54px">NOCHE PERSONALIZADA</h1>
+  <h3>Elige el nivel de cada monstruo (0 = no sale · 20 = pesadilla)</h3>
+  <div id="customlist"></div>
+  <div style="display:flex;gap:10px;justify-content:center">
+    <button class="btn" id="customgo">¡A jugar!</button>
+    <button class="btn" onclick="document.getElementById('custom').style.display='none'">Volver</button>
+  </div>
 </div>
 
 <div class="screen" id="pause" style="display:none">
@@ -141,15 +180,28 @@ html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:'Sego
 <div class="screen" id="over" style="display:none">
   <h1>TE PILLÓ</h1>
   <h3 id="overmsg">...¿por qué paró la música?</h3>
-  <button class="btn" onclick="location.reload()">Reintentar</button>
+  <div style="display:flex;gap:10px;justify-content:center">
+    <button class="btn" onclick="location.reload()">Reintentar</button>
+    <button class="btn" onclick="location.href=location.pathname">Menú</button>
+  </div>
 </div>
 
 <div class="screen" id="win" style="display:none">
   <h1>6 AM</h1>
-  <h3>¡Sobreviviste a la Noche 1!</h3>
-  <p>"¡Lo conseguiste! Mañana vuelves, ¿vale? Prometo cantar más fuerte..." — Lumi</p>
-  <p style="color:#999">Noche 2 próximamente...</p>
-  <button class="btn" onclick="location.reload()">Jugar otra vez</button>
+  <h3 id="wintitle">¡Sobreviviste!</h3>
+  <p id="winquote"></p>
+  <div style="display:flex;gap:10px;justify-content:center">
+    <button class="btn" id="nextbtn">Siguiente noche</button>
+    <button class="btn" onclick="location.href=location.pathname">Menú</button>
+  </div>
+</div>
+
+<div class="screen" id="ending" style="display:none">
+  <h1 style="font-size:70px">FIN</h1>
+  <h3>Lumi terminó su último concierto</h3>
+  <p>"Gracias por quedarte conmigo todas las noches. Esta canción... era para ti." — Lumi</p>
+  <p style="color:#bfb3e6;line-height:2">LUMI · TURNO DE NOCHE<br>Un juego de Eloy Studios<br>Voz y canciones: Eloy · Hecho a mano, desde cero<br><br>Has desbloqueado la <b>Noche personalizada</b></p>
+  <button class="btn" onclick="location.href=location.pathname">Volver al menú</button>
 </div>
 
 <div id="clickto"><span>Haz clic para atrapar el ratón dentro del juego</span></div>
@@ -162,15 +214,39 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $ = id => document.getElementById(id);
 const rand = (a,b) => a + Math.random()*(b-a);
 const HOUR = 45;
-const NIGHT = Math.max(1, Math.min(7, parseInt(new URLSearchParams(location.search).get('noche')) || 1)); // ?noche=N para probar
 const MUTE = location.hash === '#silencio'; // modo pruebas sin sonido
-// Dificultad: la noche 1 es suave y cada noche sube un poco
-const DN = NIGHT - 1;
-const FAN_SPEED  = 2.1 + 0.15*DN;           // m/s persiguiendo (tú andas a 3 y corres a 5)
-const CHASE_MAX  = 13 + 1.5*DN;             // segundos que aguanta persiguiéndote
-const FAN_MOVE   = 0.2 + 0.04*DN;           // probabilidad base de avanzar cada ~5 s
-const DOOR_WAIT  = 11 - 0.6*DN;             // segundos en la puerta antes de entrar
-const cableWait  = () => rand(34, 50) - 2.5*DN; // cada cuánto se suelta un cable
+// ================================================================ NOCHES Y GUARDADO
+const QS = new URLSearchParams(location.search);
+const SAVE_KEY = 'lumi_turno_save';
+const SAVE = (() => { const d = {unlocked:1, beaten:[], items:[], ending:false};
+  try { return Object.assign(d, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch(e) { return d; } })();
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch(e) {} }
+const CUSTOM = (QS.has('todo') || SAVE.beaten.includes(5)) ? QS.get('custom') : null;
+const NIGHT = CUSTOM ? 5 : Math.max(1, Math.min(QS.has('todo') ? 7 : SAVE.unlocked, parseInt(QS.get('noche')) || SAVE.unlocked || 1)); // no se puede saltar a una noche bloqueada
+// monstruos de cada noche (nivel 0-20, como la noche personalizada)
+const NIGHT_CFG = {
+  1:{fan:5}, 2:{foto:6}, 3:{manager:6}, 4:{idol:6, fan:3}, 5:{fan:7, club:7}, 6:{exe:8},
+  7:{fan:5, foto:5, manager:4, idol:5, final:1},
+};
+const MONSTERS = [['fan','El Fan'],['foto','La Fotógrafa'],['manager','El Mánager'],['idol','La Antigua Idol'],['club','Club de Fans'],['exe','Lumi.exe']];
+const CFG = Object.assign({fan:0, foto:0, manager:0, idol:0, club:0, exe:0, final:0},
+  CUSTOM ? Object.fromEntries(MONSTERS.map(([k],i) => [k, Math.max(0, Math.min(20, parseInt(CUSTOM.split('.')[i]) || 0))])) : NIGHT_CFG[NIGHT]);
+const NIGHT_INFO = {
+  1:['El Fan', 'Un fan obsesionado con Lumi recorre los pasillos. Ciérrale la persiana o canta con Lumi para echarlo. Si se suelta un cable o salta un fusible, corre a mantenimiento... y vuelve rápido.'],
+  2:['La Fotógrafa', 'Una paparazzi se arrastra por los conductos. Escucha el clic de su cámara y, cuando llegue a la rejilla de tu oficina, apúntale con la linterna. Si te hace dos fotos, se acabó.'],
+  3:['El Mánager', 'Un trajeado sin cara recorre la agencia apagando altavoces, cámaras y luces. Sal a encenderlos... sin que te vea fuera de la oficina. Sin música, Lumi se apaga.'],
+  4:['La Antigua Idol', 'Sora, la idol olvidada, canta por los altavoces y tapa la voz de Lumi. Búscala en las cámaras y corta ese altavoz. Y el fan ha vuelto.'],
+  5:['El Club de Fans', 'Tres fans a la vez: uno por el pasillo, otro por los conductos y otro escondido en mantenimiento. La persiana y el conducto no se pueden cerrar a la vez.'],
+  6:['Lumi.exe', 'Algo le pasa a Lumi. Ya no te protege: te busca. Si no está en ninguna cámara... no te muevas.'],
+  7:['El Último Concierto', 'Vuelven todos y la persiana está rota. Arregla los focos, los altavoces y el proyector del escenario, y canta con Lumi a las 6 AM.'],
+};
+// Dificultad: sale del nivel de cada monstruo (la noche 1 tiene el fan a nivel 5)
+const DN = NIGHT - 1, FL = CFG.fan - 5;
+const FAN_SPEED  = Math.max(1.6, 2.1 + 0.07*FL);  // m/s persiguiendo (tú andas a 3 y corres a 5)
+const CHASE_MAX  = Math.max(8, 13 + 0.5*FL);      // segundos que aguanta persiguiéndote
+const FAN_MOVE   = Math.max(0.08, 0.2 + 0.025*FL);// probabilidad base de avanzar cada ~5 s
+const DOOR_WAIT  = Math.max(5, 11 - 0.35*FL);     // segundos en la puerta antes de entrar
+const cableWait  = () => rand(34, 50) - 2.5*DN;   // cada cuánto se suelta un cable
 
 // ================================================================ RENDER
 const renderer = new THREE.WebGLRenderer({canvas:$('c'), antialias:true, powerPreference:'high-performance'});
@@ -200,6 +276,7 @@ const secCams = [
   {name:'CAM 2 · BACKSTAGE', pos:[-8.4,3.2,-14.6], look:[-5.5,0.9,-20]},
   {name:'CAM 3 · PASILLO',   pos:[0.95,2.65,-3.5], look:[0,1.0,-13]},
   {name:'CAM 4 · MANTENIMIENTO', pos:[-1.6,2.7,-4.8], look:[-5,0.8,-9]},
+  {name:'CAM 5 · CONDUCTOS', pos:[40,0.78,0.3], look:[40,0.4,-10]},
 ].map(c => { const cam = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.05, 100);
   cam.position.set(...c.pos); cam.lookAt(...c.look); return {...c, cam}; });
 
@@ -422,10 +499,10 @@ function region(x, z) {
 const REGION_NAME = {office:'Oficina', maint:'Sala de mantenimiento', corr:'Pasillo', stage:'Escenario'};
 
 // ================================================================ LUMI (holograma)
-function makeLumi() {
+function makeLumi(pal) { // pal: colores alternativos (la antigua idol)
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
   const mats = [];
-  const holo = (c,e,ei) => { const m = new THREE.MeshStandardMaterial({color:c, emissive:e, emissiveIntensity:ei, transparent:true, opacity:.9, roughness:.35, side:THREE.DoubleSide}); m.userData.base = ei; mats.push(m); return m; };
+  const holo = (c,e,ei) => { if (pal) { if (ei >= 2) { c = pal.eye; e = pal.eye; } else { c = pal.c; e = pal.e; ei *= 0.5; } } const m = new THREE.MeshStandardMaterial({color:c, emissive:e, emissiveIntensity:ei, transparent:true, opacity:.9, roughness:.35, side:THREE.DoubleSide}); m.userData.base = ei; mats.push(m); return m; };
   const hair = holo(0xfaf7ff,0xd8ccff,.45), skin = holo(0xffe6dc,0xffc4cf,.3), dress = holo(0xf2ecff,0xa284ff,.45),
         accent = holo(0xa070ff,0x8a4dff,1.1), eye = holo(0xd0a0ff,0xb36bff,2.2), dark = holo(0x2a1f4a,0x3a2a6a,.3), white = holo(0xffffff,0xffffff,2);
   const add = (geo, mat, x,y,z, rx=0,ry=0,rz=0, parent=body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); parent.add(m); return m; };
@@ -493,6 +570,7 @@ function loadLumiModel() {
         if (mt.emissive) { mt.emissive.setHex(0x9a80ff); mt.userData.base = 0.25; mt.emissiveIntensity = 0.25; } else mt.userData.base = 0;
         mats.push(mt); }); });
       L.body.visible = false; L.group.add(m); L.mats = mats; L.custom = true;
+      if (CFG.exe) tintExe(L);
       if (gltf.animations.length) { L.mixer = new THREE.AnimationMixer(m); L.mixer.clipAction(gltf.animations[0]).play(); }
     }, undefined, () => {});
   }
@@ -500,9 +578,9 @@ function loadLumiModel() {
 loadLumiModel();
 
 // ================================================================ EL FAN (Noche 1)
-function makeFan() {
+function makeFan(shirtCol = 0xc4b2ff) {
   const g = new THREE.Group();
-  const skin = M(0xe7b597,{roughness:.45}), shirt = M(0xc4b2ff,{roughness:.9}), pants = M(0x262a3d), shoe = M(0x111111), hairM = M(0x1a1410);
+  const skin = M(0xe7b597,{roughness:.45}), shirt = M(shirtCol,{roughness:.9}), pants = M(0x262a3d), shoe = M(0x111111), hairM = M(0x1a1410);
   const lens = new THREE.MeshStandardMaterial({color:0xffffff, emissive:0xffffff, emissiveIntensity:1.6, transparent:true, opacity:.85});
   const add = (geo, mat, x,y,z, rx=0,ry=0,rz=0, parent=g) => { const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow = true; parent.add(m); return m; };
   const legs = [];
@@ -571,6 +649,7 @@ function placeFan(n) {
   fan.group.lookAt(N.look[0], 0, N.look[1]);
 }
 placeFan(0);
+if (!CFG.fan) fan.group.visible = false; // esta noche no sale
 
 // ================================================================ AUDIO
 let AC, master, synthGain, sfx, breathGain;
@@ -595,6 +674,7 @@ function initAudio() {
 function loadSongs() {
   for (let i=1;i<=8;i++) {
     const a = new Audio(`canciones/cancion${i}.mp3`); a.preload = 'auto'; a.volume = 0; a.dataset.n = i;
+    if (CFG.exe) { a.preservesPitch = false; a.defaultPlaybackRate = a.playbackRate = 0.78; } // Lumi.exe: canciones lentas y graves
     a.addEventListener('canplaythrough', () => { if (!songs.includes(a)) { songs.push(a); songs.sort((x,y)=>x.dataset.n-y.dataset.n); } }, {once:true});
     a.addEventListener('ended', () => { a.currentTime = 0; songIdx = (songIdx+1) % songs.length; });
     a.load();
@@ -625,8 +705,15 @@ function noise(t, dur, vol, type, freq, dest=sfx, q=1) {
   s.connect(f).connect(g).connect(dest); s.start(t, Math.random()); s.stop(t+dur+0.05);
 }
 function schedStep(s, t) {
-  if (synthGain.gain.value < 0.01) return;
   const bar = Math.floor(s/16), st = s % 16, ch = CHORDS[bar];
+  // la voz de la antigua idol: una melodía triste y desafinada por encima de todo
+  if (IDOL && IDOL.active && G.state === 'play') { const im = MELODY[(bar+2)%4][st]; if (im) { tone(mtof(im-5), t, 0.5, 'sine', 0.06, sfx, 0.05); tone(mtof(im-5)*1.012, t, 0.5, 'triangle', 0.03, sfx, 0.05); } }
+  if (synthGain.gain.value < 0.01) return;
+  if (EXE) { // Lumi.exe: la canción al revés y más grave
+    if (st % 4 === 0) tone(60, t, 0.4, 'sawtooth', 0.12, synthGain);
+    const xm = MELODY[3-bar][15-st]; if (xm) { tone(mtof(xm-12), t, 0.35, 'triangle', 0.16, synthGain, 0.02); tone(mtof(xm-12)*1.03, t, 0.35, 'square', 0.03, synthGain, 0.02); }
+    return;
+  }
   if (st % 4 === 0) { const o = tone(150, t, 0.25, 'sine', 0.55, synthGain); o.frequency.exponentialRampToValueAtTime(45, t+0.15); }
   if (st === 4 || st === 12) noise(t, 0.18, 0.25, 'bandpass', 1800, synthGain, 0.8);
   if (st % 4 === 2) noise(t, 0.05, 0.12, 'highpass', 8000, synthGain);
@@ -675,12 +762,38 @@ const LINES = {
   fan_leave: ['fan','Vale... volveré... con flores...'],
   fan_stage: ['fan','Hehehe... Lumi-chan me ha mirado... me ha mirado A MÍ...'],
   fan_chase: ['fan','Tú... tú no eres Lumi-chan... ¡APÁRTATE!'],
+  // noches 2-7
+  tip2:       ['lumi','Si oyes clics de cámara... mira la rejilla del conducto y enciende la linterna con la F.'],
+  tip3:       ['lumi','Si me apagan los altavoces, ¡enciéndelos rápido! Sin música... me apago.'],
+  tip4:       ['lumi','Alguien está usando mis altavoces... ¡búscala en las cámaras y córtala con la X!'],
+  tip5:       ['lumi','¡Son tres! Persiana o conducto: solo puedes cerrar uno a la vez.'],
+  tip6:       ['exe','n o   t e   m u e v a s'],
+  tip7:       ['lumi','¡Arregla el escenario! Los focos, el proyector y los altavoces.'],
+  foto_near:  ['lumi','Clic... clic... ¿has oído eso? Viene por los conductos...'],
+  foto_vent:  ['lumi','¡Está en la rejilla! ¡Apúntale con la linterna!'],
+  foto_leave: ['lumi','¡Se ha ido! Odia salir movida en las fotos.'],
+  foto_flash: ['foto','¡Sonríe! ✨'],
+  club_vent:  ['lumi','¡Hay un fan en el conducto! ¡Ciérralo con la Q!'],
+  club_leave: ['fan','Jo... el conducto está cerrado...'],
+  club_maint: ['lumi','Cuidado... hay alguien en mantenimiento. Mira la cámara 4 antes de ir.'],
+  one_only:   ['lumi','¡Solo puedes cerrar una cosa a la vez: la persiana o el conducto!'],
+  mgr_seen:   ['mgr','...'],
+  mgr_off:    ['lumi','¡Ha apagado algo! Mira los avisos...'],
+  mgr_speaker:['lumi','¡Me ha apagado los altavoces! ¡No me oyes! ¡Enciéndelos en el escenario!'],
+  idol_start: ['sora','♪ ...esta canción... era mía... ♪'],
+  idol_cut:   ['lumi','¡Ya no se oye! Gracias...'],
+  exe_door:   ['exe','e s t o y   e n   t u   p u e r t a'],
+  door_broken:['lumi','La persiana está rota... ¡si viene, tendrás que cantar conmigo!'],
+  repair_ok:  ['lumi','¡Uno menos! ♪'],
+  final_ready:['lumi','¡El escenario está listo! Ahora solo tenemos que llegar a las seis...'],
+  final_start:['lumi','¡Son las seis! ¡Canta conmigo! ¡AHORA!'],
 };
+const SPEAKERS = {lumi:'Lumi', fan:'¿¿??', foto:'¿Fotógrafa?', mgr:'Mánager', sora:'¿Sora?', exe:'L̷u̷m̷i̷.exe'};
 let subTimer = 0;
 function say(id) {
   const [who, text] = LINES[id]; const el = $('sub');
-  el.className = who === 'fan' ? 'fan' : '';
-  el.innerHTML = `<b>${who==='fan'?'¿¿??':'Lumi'}:</b> ${text}`; el.style.opacity = 1; subTimer = 4.5;
+  el.className = who === 'lumi' ? '' : 'fan';
+  el.innerHTML = `<b>${SPEAKERS[who]}:</b> ${text}`; el.style.opacity = 1; subTimer = 4.5;
   if (!MUTE) { const a = new Audio(`voces/${id}.mp3`); a.play().catch(()=>{}); }
 }
 
@@ -692,8 +805,10 @@ const G = {
   fan:{mode:'node', node:0, tick:6, doorT:0, blockT:0, chaseT:0, stepT:0},
   cableT:cableWait()-8, fuseT:[rand(70,95), rand(160,190)],
   panel:null, warnedLow:false, scareT:0, saidNear:false, paused:false,
+  vent:false, torchOn:false, moved:false, silentT:0, fixing:null, finale:false, inCall:false,
 };
-const musicOn = () => !G.cableOut && !G.blackout && !G.noPower && G.state === 'play';
+// Lumi protege mientras canta: sin cables sueltos, con luz, con altavoces y sin que nadie le tape la voz
+const musicOn = () => !G.cableOut && !G.blackout && !G.noPower && G.state === 'play' && !(CFG.manager && SW.speaker.off) && !(IDOL && IDOL.active);
 const P = playerCam.position;
 const inOffice = () => region(P.x, P.z) === 'office';
 
@@ -726,7 +841,7 @@ $('resumebtn').onclick = () => { G.paused = false; $('pause').style.display = 'n
 $('startbtn').onclick = () => {
   $('title').style.display = 'none'; $('hud').style.display = 'block';
   initAudio(); G.state = 'play'; lock();
-  setTimeout(()=>say('intro'), 800); setTimeout(()=>say('intro2'), 6000);
+  setTimeout(startCall, 1200);
 };
 addEventListener('keyup', e => keys[e.code] = false);
 addEventListener('keydown', e => {
@@ -739,11 +854,15 @@ addEventListener('keydown', e => {
   if (G.panel === 'rhythm') { if (arrow && !e.repeat) rhythmKey(arrow); return; }
   if (G.panel === 'qte') { if (arrow && !e.repeat) qteKey(arrow); return; }
   if (G.panel === 'cables') return; // los cables se hacen con el ratón
-  if (k === 'tab') toggleCams();
-  else if (G.cams && ['1','2','3','4'].includes(k)) setCam(+k-1);
+  if (e.code === 'Enter' && G.inCall) endCall();
+  else if (k === 'tab') toggleCams();
+  else if (G.cams && ['1','2','3','4','5'].includes(k)) setCam(+k-1);
+  else if (G.cams && k === 'x') cutSpeaker();
   else if (e.code === 'Space') toggleDoor();
   else if (k === 'e') interact();
   else if (k === 'r') startRhythm();
+  else if (k === 'q') toggleVent();
+  else if (k === 'f' && !G.cams) { G.torchOn = !G.torchOn; SFX.click(); }
 });
 document.querySelectorAll('#cambtns button').forEach(b => b.onclick = () => setCam(+b.dataset.cam));
 
@@ -758,17 +877,19 @@ function setCam(i) {
 }
 function toggleDoor() {
   if (G.noPower || !inOffice()) return;
+  if (CFG.final) { flash(0.15,'#f80'); SFX.bad(); if (!G.saidBroken) { G.saidBroken = true; say('door_broken'); } return; } // noche 7: rota
   if (!G.door && P.z < -2.4 && Math.abs(P.x) < 0.9) return; // no aplastarte
   G.door = !G.door; SFX.door();
+  if (G.door && G.vent) { G.vent = false; say('one_only'); } // persiana y conducto: solo uno a la vez
   // si cierras justo cuando él está en el marco, la persiana lo echa al pasillo
   const fp = fan.group.position;
   if (G.door && fp.z > -3.45 && fp.z < -2.55 && Math.abs(fp.x) < 1) fp.z = -3.6;
 }
 function nearPoint(p) { return Math.hypot(P.x-p.x, P.z-p.z) < 1.5; }
 function interact() {
-  if (G.cams) return;
-  if (nearPoint(INTERACT.cables)) { if (G.cableOut) openCables(); else flash(0.08,'#8f8'); }
-  else if (nearPoint(INTERACT.fuse)) { if (G.blackout && !G.noPower) startQte(); else flash(0.08,'#8f8'); }
+  if (G.cams || G.panel) return;
+  const u = nearestUse(); if (!u) return;
+  if (u.ok) u.act(); else flash(0.08,'#8f8');
 }
 
 // ================================================================ CABLES (arrastrar con el ratón)
@@ -825,7 +946,7 @@ $('cablesvg').addEventListener('pointerup', e => {
   let r = -1; for (let k=0;k<CABLE_N;k++) if (Math.hypot(p.x-CRX, p.y-cY(k)) < 30) r = k;
   if (r >= 0 && s.order[r] === i) {
     s.done[i] = true; SFX.click(); renderCables();
-    if (s.done.every(Boolean)) { SFX.good(); setTimeout(()=>{ closePanel(); G.cableOut = false; G.cableT = cableWait(); say('cable_ok'); lock(); }, 250); }
+    if (s.done.every(Boolean)) { SFX.good(); setTimeout(()=>{ closePanel(); if (G.fixing !== null) repairDone(); else { G.cableOut = false; G.cableT = cableWait(); say('cable_ok'); } lock(); }, 250); }
   } else { if (r >= 0) { SFX.spark(); s.t -= 1.5; flash(0.25,'#ff0'); } renderCables(); }
 });
 function closePanel() { for (const p of ['cablepanel','qtepanel','rhythmpanel']) $(p).style.display = 'none'; G.panel = null; }
@@ -842,24 +963,28 @@ function startQte() {
 function renderQte() { $('qtekeys').innerHTML = qte.seq.map((k,j)=>`<span class="${j<qte.i?'ok':''}">${ARROWS[k]}</span>`).join(''); }
 function qteKey(k) {
   if (!ARROWS[k]) return;
-  if (k === qte.seq[qte.i]) { qte.i++; SFX.click(); renderQte(); if (qte.i >= qte.seq.length) { SFX.good(); closePanel(); G.blackout = false; SFX.chime(); say('fuse_ok'); } }
+  if (k === qte.seq[qte.i]) { qte.i++; SFX.click(); renderQte(); if (qte.i >= qte.seq.length) { SFX.good(); closePanel(); if (G.fixing !== null) repairDone(); else { G.blackout = false; SFX.chime(); say('fuse_ok'); } } }
   else { qte.t -= 1; SFX.spark(); flash(0.2,'#ff0'); // fallar quita 1 s, pero no te hace empezar de cero
     const sp = $('qtekeys').children[qte.i]; if (sp) { sp.style.background = '#8f2a2a'; setTimeout(()=>{ if (sp) sp.style.background = ''; }, 200); } }
 }
 
 if (MUTE) window.__t = { G, P, openCables, startQte, startRhythm, toggleDoor, walkable, clearLine, get cs(){ return cableState; }, get qte(){ return qte; }, get rh(){ return rh; },
   fan: () => fan.group.position, moveFan: n => moveFan(n, true), chase: () => startChase(), run: (s, dt=1/60) => { for (let i=0;i<s/dt && G.state==='play';i++) update(dt); } }; // solo para mis pruebas en silencio
+if (MUTE) setTimeout(() => { Object.defineProperty(window.__t, 'photoHits', {get:()=>photoHits}); Object.assign(window.__t, { frames:(s,dt=1/60)=>{ for (let i=0;i<s/dt && G.state==='play';i++) { T+=dt; update(dt); animate(dt); } }, CFG, NIGHT, SAVE, ventAtk, LURK, MGR, IDOL, EXE, SW, REPAIRS, ITEMS, mgr, nearestUse, interact, toggleVent, cutSpeaker, setCam, toggleCams, win, repairDone, torchOnVent, musicOn, navStep, fanC, lumiBig }); }, 0);
 
 // ================================================================ RITMO DE PÁNICO
 let rh = null;
-function startRhythm() {
+function startRhythm(opts) {
   if (G.panel) return;
-  if (G.fan.mode !== 'node' || G.fan.node !== 3 || !inOffice()) { flash(0.1,'#88f'); return; }
+  const fin = !!(opts && opts.final); // el gran ritmo del concierto final (noche 7)
+  if (!fin && (!CFG.fan || G.fan.mode !== 'node' || G.fan.node !== 3 || !inOffice())) { flash(0.1,'#88f'); return; }
   if (G.cams) toggleCams();
-  const beat = 60/BPM;
+  const beat = 60/BPM, cnt = fin ? 16 : 8, gap = fin ? 1.0 : 1.25;
   // usa el reloj real, así va bien aunque el juego vaya a pocos FPS
-  rh = {t:0, start:performance.now(), need:Math.min(7, 4 + Math.ceil(NIGHT/2)), notes:Array.from({length:8},(_,i)=>({time:1.6+i*beat*1.25, lane:Math.floor(Math.random()*4), hit:false, miss:false})), hits:0};
+  rh = {t:0, start:performance.now(), fin, cnt, need: fin ? 11 : Math.min(7, 4 + Math.ceil(NIGHT/2)),
+        notes:Array.from({length:cnt},(_,i)=>({time:1.6+i*beat*gap, lane:Math.floor(Math.random()*4), hit:false, miss:false})), hits:0};
   G.panel = 'rhythm'; $('rhythmpanel').style.display = 'block';
+  $('rhythmpanel').querySelector('h2').textContent = fin ? '¡EL ÚLTIMO CONCIERTO!' : '¡Ritmo de pánico!';
 }
 const LANEKEYS = ['ArrowLeft','ArrowDown','ArrowUp','ArrowRight'], LANESYM = ['←','↓','↑','→'], LANECOL = ['#ff5ab0','#40d8ff','#7dff8a','#c49bff'];
 function rhythmKey(k) {
@@ -877,9 +1002,10 @@ function updateRhythm(dt) {
     g.strokeStyle = LANECOL[l]; g.lineWidth = 3; g.beginPath(); g.arc(x,hitY,24,0,7); g.stroke(); g.fillStyle='#fff'; g.font='bold 22px Segoe UI'; g.textAlign='center'; g.fillText(LANESYM[l],x,hitY+8); }
   for (const n of rh.notes) { if (n.hit) continue; const y = hitY - (n.time - rh.t)*speed; if (y < -30 || y > c.height+30) continue;
     const x = 45+n.lane*90; g.fillStyle = n.miss ? '#444' : LANECOL[n.lane]; g.beginPath(); g.arc(x,y,20,0,7); g.fill(); g.fillStyle='#000'; g.textAlign='center'; g.fillText(LANESYM[n.lane],x,y+8); }
-  g.fillStyle='#fff'; g.font='16px Segoe UI'; g.textAlign='left'; g.fillText(`Aciertos: ${rh.hits}/8 (necesitas ${rh.need})`,10,20);
-  if (rh.t > rh.notes[7].time + 0.4) {
+  g.fillStyle='#fff'; g.font='16px Segoe UI'; g.textAlign='left'; g.fillText(`Aciertos: ${rh.hits}/${rh.cnt} (necesitas ${rh.need})`,10,20);
+  if (rh.t > rh.notes[rh.cnt-1].time + 0.4) {
     closePanel();
+    if (rh.fin) { const ok = rh.hits >= rh.need; rh = null; return finaleResult(ok); }
     if (rh.hits >= rh.need) { SFX.good(); say('rhythm_ok'); moveFan(0, true); }
     else { SFX.bad(); say('rhythm_bad'); G.fan.doorT = Math.min(G.fan.doorT, 3); }
     rh = null;
@@ -947,19 +1073,456 @@ function fanUpdate(dt) {
   else if (m && f.node > 0 && Math.random() < 0.2) moveFan(f.node - 1);
 }
 
+// ================================================================ MONSTRUOS DE LAS NOCHES 2-7
+const tv1 = new THREE.Vector3(), tv2 = new THREE.Vector3();
+SFX.shutter = vol => { if (!AC) return; const t = AC.currentTime; noise(t, 0.04, vol, 'highpass', 4000); noise(t+0.07, 0.05, vol*0.8, 'bandpass', 2500); tone(2400, t+0.07, 0.03, 'square', vol*0.15, sfx); };
+SFX.whisper = vol => { if (!AC) return; const t = AC.currentTime; noise(t, 1.4, vol, 'bandpass', 3000, sfx, 4); noise(t+0.3, 1.0, vol*0.7, 'bandpass', 1800, sfx, 5); };
+SFX.flashBoom = () => { if (!AC) return; const t = AC.currentTime; noise(t, 0.6, 0.9, 'highpass', 1500); tone(3000, t, 0.4, 'sine', 0.3, sfx); };
+SFX.flip = () => { if (!AC) return; const t = AC.currentTime; noise(t, 0.05, 0.4, 'bandpass', 1200); tone(90, t, 0.12, 'square', 0.1, sfx); };
+
+// Ir andando hasta un punto por las rutas, sin atravesar nada (lo usan el mánager y otros)
+function navStep(pos, tx, tz, speed, dt) {
+  const r = 0.28; let gx, gz;
+  if (clearLine(pos.x, pos.z, tx, tz, r)) { gx = tx; gz = tz; }
+  else {
+    const a = wpFor(pos.x, pos.z), b = wpFor(tx, tz), path = pathTo(a, b); if (!path) return null;
+    let t = path[0]; for (const n of path) { if (clearLine(pos.x, pos.z, WP[n][0], WP[n][1], r)) t = n; else break; }
+    if (t === b && Math.hypot(pos.x-WP[b][0], pos.z-WP[b][1]) < 0.3) { gx = tx; gz = tz; } else { gx = WP[t][0]; gz = WP[t][1]; }
+  }
+  const dx = gx - pos.x, dz = gz - pos.z, d = Math.hypot(dx, dz);
+  if (gx === tx && gz === tz && d < 0.15) return 'arrived';
+  const sp = Math.min(speed*dt, d), mx = dx/(d||1)*sp, mz = dz/(d||1)*sp, free = !walkable(pos.x, pos.z);
+  if (free || walkable(pos.x + mx, pos.z)) pos.x += mx;
+  if (free || walkable(pos.x, pos.z + mz)) pos.z += mz;
+  return {dx, dz};
+}
+
+// ---------- Conducto de ventilación de la oficina + cámara 5
+const VENT_POS = new THREE.Vector3(-2.94, 2.35, -0.3);
+const ventTex = canvasTex(64,48,(g,w,h)=>{ g.fillStyle='#0c0c10'; g.fillRect(0,0,w,h); g.fillStyle='#5a5a66'; for (let y=3;y<h-2;y+=7) g.fillRect(3,y,w-6,3); g.strokeStyle='#888'; g.lineWidth=3; g.strokeRect(1,1,w-2,h-2); });
+plane(0.8,0.55, M(0xffffff,{map:ventTex, metalness:.4, roughness:.6}), VENT_POS.x, VENT_POS.y, VENT_POS.z, Math.PI/2);
+plane(0.6,0.14, new THREE.MeshBasicMaterial({map:signTex('CONDUCTO','#222','#ccc',128,32,16)}), -2.94, 1.98, -0.3, Math.PI/2);
+const ventCover = box(0.05,0.6,0.86, M(0x6a6f78,{metalness:.7,roughness:.4}), -2.9, 3.3, -0.3);
+const ventEyes = new THREE.Group(); ventEyes.visible = false; scene.add(ventEyes);
+for (const z of [-0.39,-0.21]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.028,8,6), new THREE.MeshBasicMaterial({color:0xffffff})); e.position.set(-2.91, 2.37, z); ventEyes.add(e); }
+const ductTex = canvasTex(64,64,(g,w,h)=>{ g.fillStyle='#3a3d44'; g.fillRect(0,0,w,h); g.fillStyle='#24262c'; for (let y=0;y<h;y+=16) g.fillRect(0,y,w,3);
+  for (let i=0;i<120;i++){ g.fillStyle=`rgba(0,0,0,${Math.random()*.3})`; g.fillRect(Math.random()*w,Math.random()*h,2,2); } }, [2,6]);
+const duct = new THREE.Mesh(new THREE.BoxGeometry(1.3,1.1,11), new THREE.MeshBasicMaterial({map:ductTex, side:THREE.BackSide, color:0xb0b4c8}));
+duct.position.set(40,0.55,-5); scene.add(duct);
+plane(0.9,0.7, new THREE.MeshBasicMaterial({color:0x1a2a44}), 40,0.5,-10.4);
+const DUCT_Z = [-8.6, -4.6];
+const ductLight = new THREE.PointLight(0xa8bcff, 4, 9, 1.5); ductLight.position.set(40, 1.0, -3.5); scene.add(ductLight); // luz tenue del conducto
+
+// ---------- La Fotógrafa (noche 2)
+function makePhoto() {
+  const g = new THREE.Group();
+  const coat = M(0x3a3f2a), skin = M(0xd9b49a), dark = M(0x151515), cap = M(0x7a1f2a);
+  const add = (geo,mat,x,y,z,rx=0,ry=0,rz=0,p=g) => { const m = new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow = true; p.add(m); return m; };
+  for (const s of [-1,1]) add(new THREE.CylinderGeometry(0.07,0.06,0.8,8), dark, 0.11*s,0.4,0);
+  add(new THREE.CylinderGeometry(0.19,0.24,0.75,12), coat, 0,1.15,0);
+  const head = new THREE.Group(); head.position.y = 1.64; g.add(head);
+  add(new THREE.SphereGeometry(0.14,16,12), skin, 0,0,0, 0,0,0, head);
+  add(new THREE.SphereGeometry(0.15,16,10,0,Math.PI*2,0,Math.PI*0.5), cap, 0,0.03,0, 0,0,0, head);
+  add(new THREE.BoxGeometry(0.2,0.02,0.14), cap, 0,0.05,0.14, 0,0,0, head);
+  for (const s of [-1,1]) add(new THREE.CylinderGeometry(0.05,0.045,0.42,8), coat, 0.17*s,1.32,0.14, -1.2,0,0.3*s);
+  const cam = new THREE.Group(); cam.position.set(0,1.62,0.27); g.add(cam);
+  add(new THREE.BoxGeometry(0.26,0.16,0.12), dark, 0,0,0, 0,0,0, cam);
+  const lensM = new THREE.MeshStandardMaterial({color:0x111111, emissive:0x6688ff, emissiveIntensity:1.2});
+  add(new THREE.CylinderGeometry(0.06,0.07,0.12,16), lensM, 0,0,0.1, Math.PI/2,0,0, cam);
+  add(new THREE.BoxGeometry(0.08,0.05,0.04), new THREE.MeshBasicMaterial({color:0xffffee}), 0.08,0.11,0.03, 0,0,0, cam);
+  const rec = new THREE.Mesh(new THREE.SphereGeometry(0.016,8,6), new THREE.MeshBasicMaterial({color:0xff2222})); rec.position.set(-0.1,0.05,0.07); cam.add(rec);
+  return {group:g, head, rec};
+}
+const photo = makePhoto(); scene.add(photo.group); photo.group.visible = false;
+const fanB = makeFan(0x7fd18a); scene.add(fanB.group); fanB.group.visible = false;   // fan del club que va por el conducto
+const ventAtk = [];
+if (CFG.foto) ventAtk.push({kind:'foto', lvl:CFG.foto, model:photo, scale:0.55, xo:-0.2});
+if (CFG.club) ventAtk.push({kind:'club', lvl:CFG.club, model:fanB, scale:0.45, xo:0.22});
+ventAtk.forEach(a => Object.assign(a, {stage:0, tick:rand(12,18), t:0, block:0, light:0, snd:3}));
+let photoHits = 0, blindT = 0;
+function placeVentAtk(a) {
+  const g = a.model.group;
+  if (a.stage === 1 || a.stage === 2) { g.visible = true; g.scale.setScalar(a.scale); g.position.set(40 + a.xo, 0, DUCT_Z[a.stage-1]); g.lookAt(40 + a.xo, 0, 5); }
+  else g.visible = false;
+}
+function torchOnVent() {
+  if (torch.intensity <= 0 || !inOffice()) return false;
+  playerCam.getWorldDirection(tv1); tv2.copy(VENT_POS).sub(P); const d = tv2.length(); tv2.normalize();
+  return d < 6.5 && tv1.dot(tv2) > 0.94;
+}
+function ventUpdate(dt) {
+  let atVent = false;
+  for (const a of ventAtk) {
+    if (a.stage > 0) { a.snd -= dt; if (a.snd <= 0) { a.snd = rand(2.2, 3.8); const v = [0, 0.12, 0.3, 0.6][a.stage]; if (a.kind === 'foto') SFX.shutter(v); else SFX.step(v*0.7); } }
+    if (a.stage < 3) {
+      a.tick -= dt; if (a.tick > 0) continue;
+      a.tick = Math.max(2.5, rand(5, 8) - a.lvl*0.12);
+      const p = (0.18 + a.lvl*0.025) * (musicOn() ? 0.75 : 1.4);
+      if (Math.random() < p) {
+        a.stage++;
+        if (a.stage === 3) { a.t = Math.max(3, 7.5 - a.lvl*0.12); a.block = 0; a.light = 0; say(a.kind === 'foto' ? 'foto_vent' : 'club_vent'); }
+        else if (a.stage === 1 && a.kind === 'foto' && !G.saidFoto) { G.saidFoto = true; say('foto_near'); }
+      } else if (a.stage > 0 && Math.random() < 0.12) a.stage--;
+      placeVentAtk(a); continue;
+    }
+    atVent = true;
+    if (G.vent) { a.block += dt; if (a.block > 4) { a.stage = 0; a.tick = rand(9, 14); placeVentAtk(a); say(a.kind === 'foto' ? 'foto_leave' : 'club_leave'); } continue; }
+    if (a.kind === 'foto' && torchOnVent()) { a.light += dt; if (a.light > 1.1) { a.stage = 0; a.tick = rand(10, 15); placeVentAtk(a); SFX.good(); say('foto_leave'); } continue; }
+    a.t -= dt;
+    if (a.t <= 0) {
+      if (a.kind === 'foto') { a.stage = 0; a.tick = rand(9, 13); placeVentAtk(a); blindT = 4; photoHits++; SFX.flashBoom(); say('foto_flash');
+        if (photoHits >= 2) return jumpscare('La fotógrafa consiguió su exclusiva...', photo, 1.6); }
+      else return jumpscare('Un fan salió del conducto...', fanB, 2.0);
+    }
+  }
+  ventEyes.visible = atVent && Math.random() > 0.08;
+}
+function toggleVent() {
+  if (G.noPower || !inOffice()) return;
+  G.vent = !G.vent; SFX.door();
+  if (G.vent && G.door) { G.door = false; say('one_only'); }
+}
+
+// ---------- Club de fans: el que espera en mantenimiento (noche 5)
+const fanC = makeFan(0xff9ac8); scene.add(fanC.group); fanC.group.visible = false;
+fanC.group.position.set(-5.85, 0, -9.35); fanC.group.lookAt(-3, 0, -6);
+const LURK = CFG.club ? {lvl:CFG.club, there:false, t:rand(16,24), seen:0, warned:false} : null;
+function lurkUpdate(dt) {
+  const inMaint = region(P.x, P.z) === 'maint';
+  LURK.t -= dt;
+  if (LURK.t <= 0 && !inMaint) {
+    LURK.there = !LURK.there; LURK.warned = false; fanC.group.visible = LURK.there;
+    LURK.t = LURK.there ? rand(10, 16) + LURK.lvl*0.3 : Math.max(6, rand(16, 26) - LURK.lvl*0.4);
+  }
+  if (LURK.there && inMaint) {
+    const d = Math.hypot(P.x - fanC.group.position.x, P.z - fanC.group.position.z);
+    LURK.seen += dt; if (LURK.seen > 1.2 || d < 2.5) return jumpscare('Te estaba esperando en mantenimiento...', fanC, 2.0);
+  } else LURK.seen = 0;
+  if (LURK.there && !LURK.warned && (G.cableOut || G.blackout)) { LURK.warned = true; say('club_maint'); }
+}
+
+// ---------- El Mánager e interruptores (noche 3)
+function makeManager() {
+  const g = new THREE.Group();
+  const suit = M(0x1b1d26,{roughness:.6}), shirt = M(0xe8e8e8), tie = M(0x8a0f1f), face = new THREE.MeshStandardMaterial({color:0xf2efe8, roughness:.2});
+  const add = (geo,mat,x,y,z,rx=0,ry=0,rz=0,p=g) => { const m = new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow = true; p.add(m); return m; };
+  const legs = [], arms = [];
+  for (const s of [-1,1]) { const p = new THREE.Group(); p.position.set(0.12*s,0.95,0); g.add(p);
+    add(new THREE.CylinderGeometry(0.08,0.07,0.95,10), suit, 0,-0.47,0, 0,0,0, p); add(new THREE.BoxGeometry(0.12,0.06,0.28), M(0x050505), 0,-0.93,0.06, 0,0,0, p); legs.push(p); }
+  add(new THREE.BoxGeometry(0.52,0.78,0.28), suit, 0,1.35,0);
+  add(new THREE.BoxGeometry(0.14,0.5,0.01), shirt, 0,1.47,0.141);
+  add(new THREE.BoxGeometry(0.06,0.42,0.012), tie, 0,1.42,0.15);
+  for (const s of [-1,1]) { const p = new THREE.Group(); p.position.set(0.32*s,1.7,0); g.add(p);
+    add(new THREE.CylinderGeometry(0.06,0.05,0.9,8), suit, 0,-0.45,0, 0,0,0, p); add(new THREE.SphereGeometry(0.06,8,6), face, 0,-0.92,0, 0,0,0, p); p.rotation.z = 0.08*s; arms.push(p); }
+  add(new THREE.CylinderGeometry(0.06,0.07,0.14,10), face, 0,1.8,0);
+  const head = new THREE.Group(); head.position.y = 2.0; g.add(head);
+  const h = add(new THREE.SphereGeometry(0.15,20,16), face, 0,0,0, 0,0,0, head); h.scale.set(1,1.25,1);
+  return {group:g, legs, arms, head};
+}
+const mgr = makeManager(); scene.add(mgr.group); mgr.group.visible = !!CFG.manager; mgr.group.position.set(-6, 0, -19.5);
+function makeSwitch(x, y, z, ry, label) {
+  const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g);
+  box(0.36,0.5,0.1, M(0x2c2f36,{metalness:.5}), 0,0,0, g);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8), new THREE.MeshBasicMaterial({color:0x33ff66})); led.position.set(0,0.13,0.06); g.add(led);
+  const lever = box(0.06,0.16,0.06, M(0xbbbbbb,{metalness:.8}), 0,-0.06,0.08, g);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.12), new THREE.MeshBasicMaterial({map:signTex(label,'#ffcc00','#000',192,48,20)})); tag.position.set(0,0.36,0.051); g.add(tag);
+  return {led, lever};
+}
+box(0.7,1.4,0.6, M(0x18181e,{metalness:.4}), 7.3,0.7,-25.5);            // armario de altavoces del escenario
+OBST.push({x1:6.95, x2:7.65, z1:-25.8, z2:-25.2});
+const SW = {
+  speaker:{label:'Altavoces', sx:6.3, sz:-25.5, off:false, ...makeSwitch(6.94,1.1,-25.5,-Math.PI/2,'ALTAVOCES')},
+  cams:   {label:'Cámaras',   sx:-5.0, sz:-9.4, off:false, ...makeSwitch(-5.0,1.4,-9.9,0,'CÁMARAS')},
+  light:  {label:'Luces del pasillo', sx:0.6, sz:-9.5, off:false, ...makeSwitch(1.19,1.4,-9.5,-Math.PI/2,'LUCES')},
+};
+const MGR = CFG.manager ? {lvl:CFG.manager, wait:rand(14,20), tgt:null, last:null, meter:0, said:false, face:new THREE.Vector3(0,0,1), stepT:0, moving:false} : null;
+const MGR_PTS = [['speaker',6.3,-24.9],['cams',-5.0,-8.9],['light',0.55,-9.5],[null,-6,-19.5],[null,0,-12],[null,1.8,-20.5],[null,-3.5,-6.5]];
+function mgrUpdate(dt) {
+  const mp = mgr.group.position, out = !inOffice(), d = Math.hypot(P.x - mp.x, P.z - mp.z);
+  tv1.set(P.x - mp.x, 0, P.z - mp.z).normalize();
+  const sees = out && d < 10 && tv1.dot(MGR.face) > 0.55 && clearLine(mp.x, mp.z, P.x, P.z);
+  if (sees) { MGR.meter += dt * (0.6 + MGR.lvl*0.03) * (d < 4 ? 1.8 : 1); if (!MGR.said) { MGR.said = true; say('mgr_seen'); } }
+  else { MGR.meter = Math.max(0, MGR.meter - dt*0.6); if (MGR.meter === 0) MGR.said = false; }
+  if (MGR.meter >= 1 || (out && d < 1.3)) return jumpscare('«Estás despedido.»', mgr, 2.0);
+  MGR.moving = false;
+  if (sees) { MGR.face.copy(tv1); mgr.group.lookAt(P.x, 0, P.z); return; }   // se para a mirarte
+  if (MGR.wait > 0) { MGR.wait -= dt; return; }
+  if (!MGR.tgt) { const opts = MGR_PTS.filter(p => p !== MGR.last); MGR.tgt = opts[Math.floor(Math.random()*opts.length)]; }
+  const [sw, tx, tz] = MGR.tgt;
+  const r = navStep(mp, tx, tz, (1.25 + MGR.lvl*0.03) * (musicOn() ? 1 : 1.25), dt);
+  if (r === 'arrived' || !r) {
+    MGR.last = MGR.tgt; MGR.tgt = null; MGR.wait = Math.max(1, rand(2.5, 4.5) - MGR.lvl*0.05);
+    if (sw && !SW[sw].off && Math.random() < 0.55 + MGR.lvl*0.02) { SW[sw].off = true; SFX.flip(); say(sw === 'speaker' ? 'mgr_speaker' : 'mgr_off'); }
+  } else {
+    MGR.moving = true; MGR.face.set(r.dx, 0, r.dz).normalize(); mgr.group.lookAt(mp.x + r.dx, 0, mp.z + r.dz);
+    MGR.stepT -= dt; if (MGR.stepT <= 0) { MGR.stepT = 0.55; SFX.step(Math.max(0.03, 0.5 - d/20)); }
+  }
+}
+
+// ---------- La Antigua Idol (noche 4)
+const idolM = makeLumi({c:0x9a9aa0, e:0x3a3a40, eye:0xffffff}); idolM.group.scale.setScalar(1.15); idolM.group.visible = false; scene.add(idolM.group);
+const IDOL_SPOTS = [[-2.4,0.8,-28.4],[-6.8,0,-21.2],[0.4,0,-12.8],[-4.8,0,-8.6]];
+const IDOL = CFG.idol ? {lvl:CFG.idol, active:false, cam:0, t:0, next:rand(20,28)} : null;
+function idolUpdate(dt) {
+  if (!IDOL.active) {
+    IDOL.next -= dt; if (IDOL.next > 0) return;
+    IDOL.active = true; IDOL.cam = Math.floor(Math.random()*4); IDOL.t = Math.max(7, 17 - IDOL.lvl*0.4);
+    const s = IDOL_SPOTS[IDOL.cam], c = secCams[IDOL.cam].cam.position;
+    idolM.group.position.set(...s); idolM.group.lookAt(c.x, s[1], c.z); idolM.group.visible = true; say('idol_start');
+    return;
+  }
+  IDOL.t -= dt;
+  if (IDOL.t <= 0) return jumpscare('Sora te robó el escenario...', idolM, 1.55);
+}
+function cutSpeaker() {
+  if (!IDOL || !G.cams) return;
+  if (!IDOL.active) { flash(0.1,'#88f'); return; }
+  if (G.cam === IDOL.cam) { IDOL.active = false; IDOL.next = Math.max(10, rand(24, 34) - IDOL.lvl*0.5); idolM.group.visible = false; SFX.good(); say('idol_cut'); }
+  else { G.power = Math.max(0, G.power - 4); IDOL.t -= 2; SFX.bad(); flash(0.2,'#f80'); }
+}
+$('cutbtn').style.display = CFG.idol ? '' : 'none';
+$('cutbtn').onclick = () => cutSpeaker();
+
+// ---------- Lumi.exe (noche 6)
+const EXE_SPOTS = [[0,0.8,-29],[-6.6,0,-20.8],[0,0,-11.5],[-4.6,0,-8.0],[0,0,-3.95]];
+const EXE = CFG.exe ? {lvl:CFG.exe, phase:'shown', spot:0, t:rand(22,26), grace:0} : null;
+function tintExe(L) { L.mats.forEach(m => { if (!m.emissive) return; const eye = (m.userData.base||0) >= 2; m.emissive.setHex(eye ? 0xff0022 : 0xff2a50); if (eye) m.color.setHex(0xff3040); }); }
+if (EXE) lumis.forEach(tintExe);
+function placeExe() { const s = EXE_SPOTS[EXE.spot]; lumiBig.group.position.set(s[0], s[1], s[2]); lumiBig.group.lookAt(0, s[1], 0); beamBig.visible = EXE.spot === 0; }
+function exeUpdate(dt) {
+  const g = lumiBig.group;
+  if (EXE.phase === 'shown') {
+    EXE.t -= dt; if (EXE.t > 0) return;
+    if (EXE.spot === 4) {
+      if (!G.door && inOffice()) return jumpscare('Lumi entró en la oficina...', lumiBig, 2.0);
+      EXE.spot = Math.floor(Math.random()*4); placeExe(); EXE.t = rand(6, 10); return;
+    }
+    EXE.phase = 'hunt'; EXE.t = rand(3.5, 5.5) + EXE.lvl*0.06; EXE.grace = 0.7; g.visible = false; beamBig.visible = false; SFX.whisper(0.3);
+    return;
+  }
+  // no está en ninguna cámara: si te mueves, te encuentra
+  EXE.grace -= dt;
+  if (EXE.grace <= 0 && G.moved) return jumpscare('Te moviste...', lumiBig, 2.0);
+  EXE.t -= dt;
+  if (EXE.t <= 0) {
+    EXE.phase = 'shown'; g.visible = true;
+    EXE.spot = Math.random() < 0.12 + EXE.lvl*0.015 ? 4 : Math.floor(Math.random()*4);
+    placeExe();
+    EXE.t = EXE.spot === 4 ? Math.max(3, 5 - EXE.lvl*0.08) : Math.max(4, rand(8, 13) - EXE.lvl*0.15);
+    if (EXE.spot === 4) say('exe_door');
+  }
+}
+
+// ---------- El Último Concierto (noche 7): arreglar el escenario
+const REPAIRS = CFG.final ? [{x:-4.5, label:'Focos', kind:'qte'}, {x:0, label:'Proyector', kind:'qte'}, {x:4.5, label:'Altavoces', kind:'cables'}].map(r => ({...r, done:false})) : [];
+REPAIRS.forEach(r => {
+  box(0.5,0.3,0.3, M(0x333338,{metalness:.6}), r.x, 0.95, -27.25);
+  r.led = new THREE.Mesh(new THREE.SphereGeometry(0.05,10,8), new THREE.MeshBasicMaterial({color:0xff2233})); r.led.position.set(r.x, 1.0, -27.09); scene.add(r.led);
+  plane(0.6,0.14, new THREE.MeshBasicMaterial({map:signTex(r.label.toUpperCase(),'#ffcc00','#000',192,48,20)}), r.x, 1.3, -27.09);
+});
+function repairDone() {
+  const r = REPAIRS[G.fixing]; G.fixing = null; if (!r) return;
+  r.done = true; r.led.material.color.setHex(0x33ff66);
+  say(REPAIRS.every(x => x.done) ? 'final_ready' : 'repair_ok');
+}
+
+// ---------- Objetos coleccionables (se guardan aunque cierres el juego)
+const ITEMS = [
+  {n:1, p:[-2.65,1.37,-1.0], t:'Cinta 1 — Audición', x:'«Proyecto LUMI, prueba 01. La voz es perfecta... pero a veces canta canciones que nadie le ha enseñado.»'},
+  {n:1, p:[0.9,0.06,-13.9],  t:'Nota del vigilante', x:'«Si el de las gafas llega a la puerta, no le mires a los ojos. Cierra y cuenta hasta cinco.» — R.'},
+  {n:2, p:[1.0,0.93,-1.95],  t:'Foto rota', x:'Una foto del primer concierto de Lumi. Alguien ha rayado la cara de todo el público... menos la de un fan con gafas.'},
+  {n:2, p:[-6.1,0.06,-9.6],  t:'Entrada de concierto', x:'«Lumi 1st Live». Fila 1, asiento 5. Mira las sillas del escenario: ese asiento es el único que falta.'},
+  {n:3, p:[-3.0,0.95,-4.9],  t:'Informe del mánager', x:'«Recortes: apagar los altavoces por la noche. El holograma no necesita cantar si nadie la escucha.»'},
+  {n:3, p:[-7.6,0.06,-18.6], t:'Cinta 2 — Sora', x:'«Me llamo Sora. Antes cantaba aquí. Cuando llegó el holograma, apagaron mi micrófono... para siempre.»'},
+  {n:4, p:[8.3,0.06,-14.8],  t:'Carta de fan', x:'«Querida Lumi: vengo todas las noches. Algún día me dejarán entrar. Algún día cantarás SOLO para mí.»'},
+  {n:5, p:[4.5,0.52,-23.4],  t:'Pase VIP', x:'Pase del Club de Fans Oficial. Socios: 3. Estado: «expulsados de por vida».'},
+  {n:6, p:[-8.3,0.06,-26.3], t:'Cinta 3 — Error', x:'«...lumi.exe ha dejado de responder... reiniciando... reiniciando... ¿p o r  q u é  m e  a p a g á i s?»'},
+  {n:7, p:[-0.95,0.06,-3.5], t:'Última nota', x:'«Si estás leyendo esto, has llegado más lejos que yo. Haz que Lumi termine su concierto. Se lo debemos.» — R.'},
+];
+ITEMS.forEach((it, i) => {
+  it.id = i;
+  if (SAVE.items.includes(i) || (!CUSTOM && NIGHT < it.n)) return;
+  const g = new THREE.Group(); g.position.set(...it.p); scene.add(g);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16,0.03,0.1), M(0x222222)));
+  const lab = new THREE.Mesh(new THREE.BoxGeometry(0.1,0.032,0.05), new THREE.MeshBasicMaterial({color:0xff9ad0})); g.add(lab);
+  g.add(new THREE.Mesh(new THREE.SphereGeometry(0.13,10,8), new THREE.MeshBasicMaterial({color:0xffd27a, transparent:true, opacity:0.2, depthWrite:false})));
+  it.mesh = g;
+});
+let noteTimer = null;
+function showNote(title, text, secs = 7) {
+  $('notetitle').textContent = title; $('notetext').textContent = text; $('note').style.display = 'block';
+  clearTimeout(noteTimer); noteTimer = setTimeout(() => $('note').style.display = 'none', secs*1000);
+}
+function collectItem(it) {
+  scene.remove(it.mesh); it.mesh = null;
+  if (!SAVE.items.includes(it.id)) { SAVE.items.push(it.id); saveGame(); }
+  SFX.good(); showNote(`📼 ${it.t} (${SAVE.items.length}/${ITEMS.length})`, it.x, 8);
+}
+
+// ---------- Qué hay para usar cerca (tecla E)
+function nearestUse() {
+  const list = [];
+  const addU = (x, z, label, ok, act, r = 1.5) => { const d = Math.hypot(P.x - x, P.z - z); if (d < r) list.push({d, label, ok, act}); };
+  addU(INTERACT.cables.x, INTERACT.cables.z, G.cableOut ? 'Reconectar cables' : 'Cables OK', G.cableOut, () => { G.fixing = null; openCables(); });
+  addU(INTERACT.fuse.x, INTERACT.fuse.z, G.blackout ? 'Arreglar fusibles' : 'Fusibles OK', G.blackout && !G.noPower, () => { G.fixing = null; startQte(); });
+  if (CFG.manager) for (const k in SW) { const s = SW[k]; addU(s.sx, s.sz, s.off ? `Encender ${s.label.toLowerCase()}` : `${s.label}: encendido`, s.off, () => { s.off = false; SFX.flip(); SFX.good(); }); }
+  REPAIRS.forEach((r, i) => addU(r.x, -26.4, r.done ? `${r.label}: arreglado` : `Arreglar ${r.label.toLowerCase()}`, !r.done, () => { G.fixing = i; if (r.kind === 'cables') openCables(); else startQte(); }));
+  ITEMS.forEach(it => { if (it.mesh) addU(it.p[0], it.p[2], 'Recoger objeto', true, () => collectItem(it), 1.3); });
+  list.sort((a, b) => a.d - b.d); return list[0] || null;
+}
+
+// ---------- Avisos en pantalla de los monstruos nuevos
+function extraAlerts(al) {
+  if (CFG.manager) {
+    if (SW.speaker.off) al.push(`ALTAVOCES APAGADOS — escenario (Lumi se apaga en ${Math.max(0, Math.ceil(35 - G.silentT))} s)`);
+    if (SW.cams.off) al.push('CÁMARAS APAGADAS — interruptor en mantenimiento');
+    if (SW.light.off) al.push('LUCES DEL PASILLO APAGADAS');
+    if (MGR.meter > 0) al.push('👁 EL MÁNAGER TE ESTÁ VIENDO');
+  }
+  for (const a of ventAtk) if (a.stage === 3 && !G.vent) al.push(a.kind === 'foto' ? '¡EN LA REJILLA! — apúntale con la linterna (F)' : '¡UN FAN EN EL CONDUCTO! — ciérralo (Q)');
+  if (IDOL && IDOL.active) al.push(`UNA VOZ EXTRAÑA — búscala en las cámaras y córtala con X (${Math.ceil(IDOL.t)} s)`);
+  if (EXE && EXE.phase === 'hunt') al.push('NO ESTÁ EN NINGUNA CÁMARA... NO TE MUEVAS');
+  if (EXE && EXE.phase === 'shown' && EXE.spot === 4 && !G.door) al.push('¡ESTÁ EN TU PUERTA! — CIERRA');
+  if (CFG.final) al.push(`Escenario: ${REPAIRS.filter(r => r.done).length}/3 arreglado`);
+}
+
+// ---------- Todo lo que se mueve cada frame (además del fan)
+function enemiesUpdate(dt) {
+  if (ventAtk.length) ventUpdate(dt);
+  if (G.state === 'play' && LURK) lurkUpdate(dt);
+  if (G.state === 'play' && MGR) mgrUpdate(dt);
+  if (G.state === 'play' && IDOL) idolUpdate(dt);
+  if (G.state === 'play' && EXE) exeUpdate(dt);
+  if (G.state !== 'play') return;
+  if (CFG.manager) { if (SW.speaker.off) { G.silentT += dt; if (G.silentT > 35) return gameOver('Lumi se quedó sin música demasiado tiempo... y se apagó.'); } else G.silentT = 0; }
+  if (blindT > 0) blindT -= dt;
+  $('blind').style.opacity = blindT > 0 ? Math.min(1, blindT / 2.5) : 0;
+}
+
+// ---------- Llamadas al empezar cada noche
+const CALLS = {
+  1:['¿Hola? ¿Se oye? Bienvenido a tu primer turno en la agencia.', 'Soy el vigilante de antes. Te dejo unos consejos, ¿vale?', 'Lumi, el holograma, canta toda la noche. Mientras canta, lo que anda por los pasillos va... más lento.', 'Si se suelta un cable o salta un fusible, corre a mantenimiento. Y vuelve rápido.', 'Ah, y si alguien llama a tu puerta... no abras. Buena suerte.'],
+  2:['¡Sobreviviste! Sabía que podías.', 'Hoy viene alguien nuevo: una fotógrafa. Se mete por los conductos.', 'Escucha el clic de su cámara. Cuando esté en la rejilla, apúntale con la linterna. Tecla F.', 'También puedes cerrar el conducto con la Q... pero gasta energía.', 'Si te hace dos fotos... bueno. No dejes que te haga dos fotos.'],
+  3:['Noche tres. Hoy viene el mánager. Recortes, dice.', 'Va apagando cosas: los altavoces, las cámaras, las luces del pasillo.', 'Tendrás que salir a encenderlas. Pero que no te vea fuera de la oficina.', 'Si Lumi se queda sin música mucho rato... se apaga. Del todo.', 'No le mires a la cara. Bueno, no tiene. Pero ya me entiendes.'],
+  4:['Hoy es raro. Hay alguien más cantando en el edificio.', 'Se llamaba Sora. Era la idol de aquí, antes de Lumi.', 'Cuando canta, tapa la voz de Lumi y el fan deja de ir lento.', 'Búscala en las cámaras y corta ese altavoz con la X. Rápido.', 'Y el de las gafas ha vuelto. Ya lo conoces.'],
+  5:['Malas noticias. El fan ha traído a sus amigos.', 'Uno viene por el pasillo, otro por los conductos, y otro se esconde en mantenimiento.', 'La persiana y el conducto no se pueden cerrar a la vez. Elige bien.', 'Antes de ir a reparar algo, mira la cámara 4. Si está ahí... espera.', 'Si sales de esta, te invito a un café. Lo prometo.'],
+  6:['*ruido de estática*', '...¿me oyes? ...algo le pasa a Lumi...', '...está en todas partes... no... en ninguna parte...', '...si no la ves en ninguna cámara... NO TE MUEVAS...', '*la llamada se corta*'],
+  7:['(Es Lumi, con la voz rota) ...¿vigilante? Soy yo. He vuelto.', 'Esta noche es mi último concierto. Pero el escenario está roto.', 'Arregla los focos, el proyector y los altavoces del escenario.', 'Han vuelto todos... y la persiana no funciona. Tendrás que cantar conmigo.', 'Si llegamos a las seis... cantaremos juntos. Por última vez.'],
+};
+let callTimer = null, callAudio = null;
+function startCall() {
+  const lines = CUSTOM ? null : CALLS[NIGHT];
+  if (!lines) return afterCall();
+  if (!MUTE) { callAudio = new Audio(`voces/llamada${NIGHT}.mp3`); callAudio.play().catch(()=>{}); }
+  $('call').style.display = 'block'; G.inCall = true; let i = 0;
+  const next = () => { if (!G.inCall) return; if (i >= lines.length) return endCall(); $('calltext').textContent = lines[i++]; callTimer = setTimeout(next, 4300); };
+  next();
+}
+function endCall() {
+  if (!G.inCall) return;
+  G.inCall = false; clearTimeout(callTimer); if (callAudio) callAudio.pause(); $('call').style.display = 'none'; afterCall();
+}
+function afterCall() {
+  if (CUSTOM) return;
+  if (NIGHT === 1) { say('intro'); setTimeout(() => { if (G.state === 'play') say('intro2'); }, 5000); }
+  else if (LINES['tip' + NIGHT]) say('tip' + NIGHT);
+}
+
+// ---------- Menú: elegir noche, extras y noche personalizada
+const ALL = QS.has('todo'); // ?todo  → todo desbloqueado (para probar)
+function buildTitle() {
+  const sel = $('nightsel'); sel.innerHTML = '';
+  for (let n = 1; n <= 7; n++) {
+    const b = document.createElement('button'), open = ALL || n <= SAVE.unlocked;
+    b.textContent = open ? n : '🔒'; b.disabled = !open; b.title = open ? NIGHT_INFO[n][0] : 'Supera la noche anterior';
+    if (n === NIGHT && !CUSTOM) b.classList.add('on');
+    b.onclick = () => { location.search = '?noche=' + n + (ALL ? '&todo' : ''); };
+    sel.appendChild(b);
+  }
+  const info = CUSTOM ? ['Noche personalizada', MONSTERS.filter(([k]) => CFG[k]).map(([k, nm]) => `${nm} (${CFG[k]})`).join(' · ') || 'Sin monstruos... ¿seguro?'] : NIGHT_INFO[NIGHT];
+  $('nightdesc').innerHTML = `<b>${CUSTOM ? '' : 'Noche ' + NIGHT + ' — '}${info[0]}.</b> ${info[1]}`;
+  const k = [['<kbd>WASD</kbd> + <kbd>Ratón</kbd>', 'Moverte y mirar (también con las flechas) · <kbd>Shift</kbd> correr'],
+             ['<kbd>E</kbd>', 'Usar: reparar, interruptores, recoger objetos'],
+             ['<kbd>TAB</kbd> <kbd>1</kbd>-<kbd>5</kbd>', 'Cámaras (solo desde la oficina)'],
+             ['<kbd>ESPACIO</kbd>', CFG.final ? 'Persiana (esta noche está rota)' : 'Persiana de la oficina (gasta energía)']];
+  if (CFG.foto || CFG.club) k.push(['<kbd>Q</kbd>', 'Cerrar el conducto de ventilación (gasta energía)']);
+  k.push(['<kbd>F</kbd>', 'Linterna']);
+  if (CFG.idol) k.push(['<kbd>X</kbd>', 'Cortar el altavoz que estás viendo en la cámara']);
+  if (CFG.fan) k.push(['<kbd>R</kbd>', 'Ritmo de pánico: cuando el fan esté en tu puerta, canta con Lumi para echarlo']);
+  $('titlekeys').innerHTML = k.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
+  const customOpen = ALL || SAVE.beaten.includes(5);
+  $('custombtn').disabled = !customOpen; if (!customOpen) { $('custombtn').textContent = '🔒 Noche personalizada'; $('custombtn').title = 'Supera la noche 5'; }
+  const h = ['<kbd>WASD</kbd> moverse', '<kbd>E</kbd> usar', '<kbd>TAB</kbd> cámaras', '<kbd>ESPACIO</kbd> persiana', '<kbd>F</kbd> linterna'];
+  if (CFG.foto || CFG.club) h.push('<kbd>Q</kbd> conducto'); if (CFG.idol) h.push('<kbd>X</kbd> cortar altavoz'); if (CFG.fan) h.push('<kbd>R</kbd> ritmo');
+  $('hints').innerHTML = h.join(' · ');
+}
+$('extrasbtn').onclick = () => {
+  $('extrascount').textContent = `Objetos encontrados: ${SAVE.items.length}/${ITEMS.length}`;
+  $('extraslist').innerHTML = ITEMS.map(it => SAVE.items.includes(it.id) ? `<div><b>📼 ${it.t}</b><br>${it.x}</div>` : `<div>🔒 ??? <span style="color:#777">(aparece desde la noche ${it.n})</span></div>`).join('');
+  $('extras').style.display = 'flex';
+};
+$('custombtn').onclick = () => {
+  if ($('custombtn').disabled) return;
+  $('customlist').innerHTML = MONSTERS.map(([k, nm]) => `<span>${nm}</span><input type="range" min="0" max="20" value="${CUSTOM ? CFG[k] : (k === 'fan' ? 10 : 0)}" data-k="${k}" oninput="this.nextElementSibling.textContent=this.value"><b>${CUSTOM ? CFG[k] : (k === 'fan' ? 10 : 0)}</b>`).join('');
+  $('custom').style.display = 'flex';
+};
+$('customgo').onclick = () => {
+  const v = MONSTERS.map(([k]) => document.querySelector(`#customlist input[data-k="${k}"]`).value);
+  location.search = '?custom=' + v.join('.') + (ALL ? '&todo' : '');
+};
+buildTitle();
+const WIN_QUOTES = {
+  1:'¡Lo conseguiste! Mañana vuelves, ¿vale? Prometo cantar más fuerte...',
+  2:'¡Nada de fotos sin permiso! Gracias por protegerme ♪',
+  3:'Mientras tú estés aquí, nadie me va a apagar.',
+  4:'Esa voz... me daba pena. Creo que ella también quería cantar.',
+  5:'¡Tres a la vez! Eres el mejor vigilante del mundo.',
+  6:'...¿qué ha pasado? Me duele la cabeza... ¿te he hecho daño?',
+};
+function gameOver(msg, title = 'FIN DEL TURNO') {
+  if (G.state !== 'play') return;
+  G.state = 'over'; closePanel(); if (G.cams) toggleCams(); $('hud').style.display = 'none';
+  if (document.pointerLockElement) document.exitPointerLock();
+  musicVol = 0; songs.forEach(a => a.pause()); if (synthGain) synthGain.gain.value = 0; if (breathGain) breathGain.gain.value = 0;
+  $('over').querySelector('h1').textContent = title; $('overmsg').textContent = msg; $('over').style.display = 'flex';
+}
+function finaleResult(ok) {
+  if (!ok) { G.state = 'play'; return gameOver('El concierto se vino abajo... Lumi necesitaba tu voz.'); }
+  G.state = 'win'; $('hud').style.display = 'none';
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (!SAVE.beaten.includes(7)) SAVE.beaten.push(7); SAVE.ending = true; saveGame();
+  SFX.chime(); setTimeout(() => $('ending').style.display = 'flex', 800);
+}
+
 // ================================================================ JUMPSCARE / FIN
-function jumpscare(msg) {
+// who: el monstruo que te asusta · yOff: cuánto hay que bajarlo para que su cara quede a tu altura
+function jumpscare(msg, who = fan, yOff = 2.0) {
   if (G.state !== 'play') return;
   G.state = 'scare'; G.scareT = 0; closePanel(); if (G.cams) toggleCams();
-  $('hud').style.display = 'none';
+  $('hud').style.display = 'none'; $('blind').style.opacity = 0; endCall();
+  $('over').querySelector('h1').textContent = 'TE PILLÓ';
   $('overmsg').textContent = msg || '...¿por qué paró la música?';
+  G.scareObj = who.group; G.scareY = yOff; G.scareArms = who.arms;
+  who.group.visible = true; who.group.scale.setScalar(who === idolM ? 1.15 : who === lumiBig ? 1.5 : 1);
   SFX.scare(); G.scareBase = P.clone();
   if (document.pointerLockElement) document.exitPointerLock();
 }
 function flash(op, col='#f00') { const f = $('flash'); f.style.background = col; f.style.opacity = op; setTimeout(()=>f.style.opacity=0, 120); }
 function win() {
-  G.state = 'win'; closePanel(); if (G.cams) toggleCams(); $('hud').style.display = 'none';
+  // noche 7: a las 6 empieza el concierto final (si el escenario está arreglado)
+  if (CFG.final) {
+    if (!REPAIRS.every(r => r.done)) return gameOver('Llegaron las 6... pero el escenario seguía roto. No hubo concierto.');
+    G.finale = true; closePanel(); if (G.cams) toggleCams(); say('final_start');
+    setTimeout(() => { if (G.state === 'play') startRhythm({final:true}); }, 2500);
+    return;
+  }
+  G.state = 'win'; closePanel(); if (G.cams) toggleCams(); $('hud').style.display = 'none'; endCall();
   if (document.pointerLockElement) document.exitPointerLock();
+  if (!CUSTOM) { if (!SAVE.beaten.includes(NIGHT)) SAVE.beaten.push(NIGHT); SAVE.unlocked = Math.max(SAVE.unlocked, Math.min(7, NIGHT + 1)); saveGame(); }
+  $('wintitle').textContent = CUSTOM ? '¡Sobreviviste a la noche personalizada!' : `¡Sobreviviste a la Noche ${NIGHT}!`;
+  $('winquote').textContent = CUSTOM ? '"¡Eres una leyenda!" — Lumi' : `"${WIN_QUOTES[NIGHT]}" — Lumi`;
+  $('nextbtn').style.display = (!CUSTOM && NIGHT < 7) ? '' : 'none';
+  $('nextbtn').onclick = () => { location.search = '?noche=' + (NIGHT + 1) + (ALL ? '&todo' : ''); };
   SFX.chime(); setTimeout(()=>$('win').style.display = 'flex', 600);
 }
 
@@ -1003,30 +1566,35 @@ function movePlayer(dt) {
   const run = keys.ShiftLeft || keys.ShiftRight, sp = (run ? 5 : 3) * dt;
   const fx = -Math.sin(G.yaw), fz = -Math.cos(G.yaw), rx = Math.cos(G.yaw), rz = -Math.sin(G.yaw);
   let dx = fx*f + rx*s, dz = fz*f + rz*s; const l = Math.hypot(dx, dz); dx = dx/l*sp; dz = dz/l*sp;
+  const ox = P.x, oz = P.z;
   if (walkable(P.x+dx, P.z)) P.x += dx;
   if (walkable(P.x, P.z+dz)) P.z += dz;
+  if (P.x !== ox || P.z !== oz) G.moved = true;   // Lumi.exe se entera
   G.bob += dt * (run ? 13 : 9);
   G.stepT -= dt; if (G.stepT <= 0) { G.stepT = run ? 0.3 : 0.45; SFX.myStep(); }
 }
 function update(dt) {
+  if (G.finale) { if (G.panel === 'rhythm') updateRhythm(dt); return; } // concierto final: todo se para
   G.time += dt;
   const h = Math.floor(G.time / HOUR);
   if (h !== G.hour) { G.hour = h; if (h >= 6) return win(); SFX.chime(); if (h===3) say('hour'); }
+  G.moved = false;
   movePlayer(dt);
   if (G.cams && !inOffice()) toggleCams();
-  let use = 1 + (G.cams?1:0) + (G.door?2:0) + (musicOn()?1:0);
+  let use = 1 + (G.cams?1:0) + (G.door?2:0) + (G.vent?2:0) + (G.torchOn && inOffice() ? 1 : 0) + (musicOn()?1:0);
   if (G.blackout) use = 1;
-  if (!G.noPower) { G.power -= dt * use * 0.085; if (G.power <= 0) { G.power = 0; G.noPower = true; G.door = false; SFX.power(); if (G.cams) toggleCams(); } }
+  if (!G.noPower) { G.power -= dt * use * 0.085; if (G.power <= 0) { G.power = 0; G.noPower = true; G.door = false; G.vent = false; SFX.power(); if (G.cams) toggleCams(); } }
   if (G.power < 20 && !G.warnedLow) { G.warnedLow = true; say('lowpower'); }
   if (!G.cableOut && !G.blackout && !G.noPower) { G.cableT -= dt; if (G.cableT <= 0) { G.cableOut = true; SFX.spark(); say('cable'); } }
   if (G.fuseT.length && G.time > G.fuseT[0] && !G.blackout && !G.noPower && !G.panel) {
-    G.fuseT.shift(); G.blackout = true; SFX.power(); say('fuse'); if (G.door) { G.door = false; SFX.door(); }
+    G.fuseT.shift(); G.blackout = true; SFX.power(); say('fuse'); if (G.door || G.vent) { G.door = false; G.vent = false; SFX.door(); }
   }
   if (G.panel === 'qte') { qte.t -= dt; $('qtetimer').textContent = `${qte.t.toFixed(1)} s`; if (qte.t <= 0) { closePanel(); SFX.bad(); flash(0.3,'#ff0'); } }
   if (G.panel === 'cables') { cableState.t -= dt; $('cabletimer').textContent = `${Math.max(0,cableState.t).toFixed(1)} s`;
     if (cableState.t <= 0) { SFX.spark(); G.power = Math.max(0, G.power-3); flash(0.3,'#ff0'); openCables(); } }
   if (G.panel === 'rhythm') updateRhythm(dt);
-  fanUpdate(dt);
+  if (CFG.fan) fanUpdate(dt);
+  if (G.state === 'play') enemiesUpdate(dt);
   if (G.state !== 'play') return;
   // música
   const target = musicOn() ? 1 : 0; musicVol += (target - musicVol) * Math.min(1, dt*6);
@@ -1034,11 +1602,15 @@ function update(dt) {
     synthGain.gain.value = 0;
     songs.forEach((a,i) => { if (i === songIdx) { a.volume = MUTE ? 0 : Math.min(1, Math.max(0, musicVol)); if (a.paused) a.play().catch(()=>{}); } else if (!a.paused) a.pause(); });
   } else synthGain.gain.value = musicVol * 0.8;
-  const fd = Math.hypot(fan.group.position.x-P.x, fan.group.position.z-P.z);
+  // respiración: el monstruo más cercano que esté por aquí
+  let fd = 99;
+  for (const [on, g] of [[CFG.fan, fan.group], [fanC.group.visible, fanC.group], [CFG.manager, mgr.group]])
+    if (on) fd = Math.min(fd, Math.hypot(g.position.x-P.x, g.position.z-P.z));
   breathGain.gain.value = fd < 6 ? (0.06 + 0.05*Math.sin(T*2.2)) * (1 - fd/6) * 2 : 0;
   // HUD
   if (subTimer > 0) { subTimer -= dt; if (subTimer <= 0) $('sub').style.opacity = 0; }
-  setH('clock', `${G.hour===0?12:G.hour} AM<small>NOCHE ${NIGHT}</small>`);
+  setH('clock', `${G.hour===0?12:G.hour} AM<small>${CUSTOM ? 'PERSONALIZADA' : 'NOCHE ' + NIGHT}</small>`);
+  setH('vt', (CFG.foto || CFG.club) ? (G.vent ? 'Conducto: CERRADO' : 'Conducto: abierto') : '');
   setH('where', REGION_NAME[region(P.x,P.z)]);
   setH('pw', `Energía: ${Math.ceil(G.power)}%`); $('pw').style.color = G.power < 20 ? '#f66' : '#fff';
   setH('usage', [1,2,3,4,5].map(i=>`<span class="bar ${i<=use?'':'off'}" style="${i>3&&i<=use?'background:#f55':''}"></span>`).join(''));
@@ -1048,28 +1620,29 @@ function update(dt) {
   if (G.cableOut) al.push('CABLE SUELTO — ve a mantenimiento');
   if (G.blackout) al.push('APAGÓN — fusibles en mantenimiento');
   if (G.noPower) al.push('SIN ENERGÍA — aguanta hasta las 6');
-  if (G.fan.mode === 'chase') al.push('¡TE PERSIGUE! — corre a la oficina y cierra');
-  else if (G.fan.node === 3 && !G.door && inOffice()) al.push('¡EN LA PUERTA! — ESPACIO o R');
+  if (CFG.fan && G.fan.mode === 'chase') al.push(CFG.final ? '¡TE PERSIGUE! — ¡corre!' : '¡TE PERSIGUE! — corre a la oficina y cierra');
+  else if (CFG.fan && G.fan.node === 3 && !G.door && inOffice()) al.push(CFG.final ? '¡EN LA PUERTA! — R para cantar' : '¡EN LA PUERTA! — ESPACIO o R');
+  extraAlerts(al);
   setH('alerts', al.map(a=>`<div class="alert">${a}</div>`).join('<br>'));
-  $('nosignal').style.display = (G.blackout || G.noPower) ? 'flex' : 'none';
+  $('nosignal').style.display = (G.blackout || G.noPower || (CFG.manager && SW.cams.off)) ? 'flex' : 'none';
   // aviso de interacción
   let pr = '';
   if (!G.panel && !G.cams) {
-    if (nearPoint(INTERACT.cables)) pr = G.cableOut ? '<kbd>E</kbd> Reconectar cables' : 'Cables OK';
-    else if (nearPoint(INTERACT.fuse)) pr = G.blackout ? '<kbd>E</kbd> Arreglar fusibles' : 'Fusibles OK';
+    const u = nearestUse();
+    if (u) pr = u.ok ? `<kbd>E</kbd> ${u.label}` : u.label;
     else if (inOffice() && P.z < -0.6 && P.x > 0) pr = '<kbd>TAB</kbd> Cámaras';
   }
   setH('prompt', pr); $('prompt').style.display = pr ? 'block' : 'none';
   $('cross').style.display = G.cams ? 'none' : 'block';
-  $('clickto').style.display = (canLock && !locked && !G.paused && !G.panel && G.state === 'play') ? 'flex' : 'none';
+  $('clickto').style.display = (canLock && !locked && !G.paused && !G.panel && !G.cams && G.state === 'play') ? 'flex' : 'none';
 }
 function updateScare(dt) {
   G.scareT += dt;
   playerCam.getWorldDirection(lookV); lookV.y = 0; lookV.normalize();
   const d = Math.max(0.95, 2.6 - G.scareT*6);
-  tmpV.copy(G.scareBase).addScaledVector(lookV, d); tmpV.y = G.scareBase.y - 2.0;
-  fan.group.position.copy(tmpV); fan.group.lookAt(G.scareBase.x, fan.group.position.y, G.scareBase.z);
-  fan.arms.forEach((a,i)=>a.rotation.x = -2.2 + Math.sin(T*30+i)*0.2);
+  tmpV.copy(G.scareBase).addScaledVector(lookV, d); tmpV.y = G.scareBase.y - G.scareY;
+  const so = G.scareObj; so.position.copy(tmpV); so.lookAt(G.scareBase.x, so.position.y, G.scareBase.z);
+  if (G.scareArms) G.scareArms.forEach((a,i)=>a.rotation.x = -2.2 + Math.sin(T*30+i)*0.2);
   P.x = G.scareBase.x + (Math.random()-.5)*0.08; P.y = G.scareBase.y + (Math.random()-.5)*0.08;
   $('flash').style.background = '#f00'; $('flash').style.opacity = Math.random()*0.4;
   musicVol = 0; songs.forEach(a=>a.pause()); if (synthGain) synthGain.gain.value = 0; if (breathGain) breathGain.gain.value = 0;
@@ -1077,9 +1650,9 @@ function updateScare(dt) {
 }
 function animate(dt) {
   const beat = T * BPM / 60;
-  const on = musicOn() || G.state === 'title';
+  const on = EXE ? true : (musicOn() || G.state === 'title');   // Lumi.exe canta siempre (al revés)
   for (const L of lumis) {
-    const glitch = !on ? (Math.random() < 0.15 ? 0.5 : 0.03) : (Math.random() < 0.01 ? 0.3 : 0.88);
+    const glitch = EXE ? (Math.random() < 0.12 ? 0.25 : 0.85) : !on ? (Math.random() < 0.15 ? 0.5 : 0.03) : (Math.random() < 0.01 ? 0.3 : 0.88);
     L.mats.forEach(m => { m.opacity = glitch; m.emissiveIntensity = (m.userData.base||0) * (on ? 1 + 0.35*Math.max(0,Math.cos(beat*Math.PI*2)) : 0.4); });
     if (L.mixer) L.mixer.update(on ? dt : 0);
     if (L.custom) { L.group.rotation.z = on ? 0.03*Math.sin(beat*Math.PI) : 0.08; continue; }
@@ -1089,7 +1662,8 @@ function animate(dt) {
       L.head.rotation.z = 0.12*Math.sin(beat*Math.PI); L.head.rotation.y = 0;
     } else { L.head.rotation.z = 0.5; L.head.rotation.y = 0.3*Math.sin(T*0.5); L.arms[0].rotation.z = -0.1; L.arms[1].rotation.x = 0; }
   }
-  lumiBig.group.position.y = 0.8 + (on ? 0.04*Math.abs(Math.sin(beat*Math.PI)) : 0);
+  if (G.state !== 'scare' || G.scareObj !== lumiBig.group)
+    lumiBig.group.position.y = (EXE ? EXE_SPOTS[EXE.spot][1] : 0.8) + (on ? 0.04*Math.abs(Math.sin(beat*Math.PI)) : 0);
   lumiMini.group.position.y = 0.98 + (on ? 0.01*Math.abs(Math.sin(beat*Math.PI)) : 0);
   beamBig.material.opacity = on ? 0.1 + 0.04*Math.sin(beat*Math.PI*2) : 0.01;
   beamMini.material.opacity = on ? 0.12 : 0.01;
@@ -1106,7 +1680,7 @@ function animate(dt) {
   officeLamp.color.setHex(emergencyOn ? 0xff1a1a : 0xffd9a8); // a oscuras, luz roja de emergencia
   officeLamp.intensity = G.state === 'scare' ? (Math.random()<.5?25:0) : dark ? 2.6 + Math.sin(T*3)*0.9 : 14 * flick;
   bulb.material.color.setHex(dark ? 0x551010 : 0xfff0d0);
-  corrLamp.intensity = dark ? 0 : (near && Math.random()<0.12 ? 0.5 : 5);
+  corrLamp.intensity = (dark || (CFG.manager && SW.light.off)) ? 0 : (near && Math.random()<0.12 ? 0.5 : 5);
   mLamp.intensity = dark ? 0.15 : (Math.random() < 0.03 ? 0.6 : 4);
   screenMat.emissiveIntensity = dark ? 0 : 0.6; screenGlow.intensity = dark ? 0 : 1.2;
   screenMat.emissive.setHex(G.cableOut ? 0xff2244 : 0x3d6bff);
@@ -1114,8 +1688,15 @@ function animate(dt) {
   fuseLed.material.color.setHex(G.blackout ? (Math.sin(T*10)>0?0xff2233:0x330000) : 0x33ff66);
   doorBtn.material.color.setHex(G.door ? 0x33ff66 : 0xff3333);
   const sy = G.door ? 1.2 : 3.75; shutter.position.y += (sy - shutter.position.y) * Math.min(1, dt*10);
-  // linterna: fuera de la oficina o a oscuras
-  torch.intensity = (G.state === 'play' && (!inOffice() || dark)) ? 6 : 0;
+  // linterna: fuera de la oficina, a oscuras, o cuando la enciendes con F
+  torch.intensity = (G.state === 'play' && (G.torchOn || !inOffice() || dark)) ? 6 : 0;
+  // conducto, interruptores y monstruos nuevos
+  const vy = G.vent ? 2.35 : 3.3; ventCover.position.y += (vy - ventCover.position.y) * Math.min(1, dt*10);
+  for (const k in SW) { const s = SW[k]; s.led.material.color.setHex(s.off ? (Math.sin(T*8)>0 ? 0xff2233 : 0x330000) : 0x33ff66); s.lever.rotation.x = s.off ? 0.9 : -0.3; }
+  if (IDOL && IDOL.active) idolM.mats.forEach(m => m.opacity = Math.random() < 0.2 ? 0.15 : 0.75);
+  if (MGR && G.state !== 'scare') { const w = MGR.moving ? Math.sin(T*7)*0.5 : 0; mgr.legs[0].rotation.x = w; mgr.legs[1].rotation.x = -w; mgr.arms[0].rotation.x = -w*0.6; mgr.arms[1].rotation.x = w*0.6; }
+  photo.rec.visible = Math.sin(T*6) > 0;
+  fanB.lens.emissiveIntensity = fanC.lens.emissiveIntensity = 1.2 + Math.random()*0.8;
   if (G.state !== 'scare') {
     const walking = G.fan.mode === 'chase';
     fan.legs[0].rotation.x = walking ? Math.sin(T*9)*0.6 : 0; fan.legs[1].rotation.x = walking ? -Math.sin(T*9)*0.6 : 0;
