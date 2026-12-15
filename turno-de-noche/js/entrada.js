@@ -25,12 +25,11 @@ document.addEventListener('pointerlockchange', () => {
   if (!locked && G.state === 'play' && !G.paused) gate(false);
 });
 document.addEventListener('pointerlockerror', () => { if (lockWait) lockWait(false); });
-// Como en cualquier FPS: si el ratón no está atrapado en el centro, el juego espera.
-// gate(true) = aún no ha empezado ("haz clic para jugar") · gate(false) = pausa (ESC, Alt+Tab...)
-function gate(first) {
+// Pausa al soltar el ratón con ESC. Un clic en cualquier parte de la pausa = seguir jugando.
+function gate() {
   G.paused = true;
-  $('pause').querySelector('h1').textContent = first ? 'HAZ CLIC PARA JUGAR' : 'PAUSA';
-  $('pausehint').textContent = first ? 'El ratón se queda fijo en el centro de la pantalla mientras juegas. Pulsa ESC para soltarlo.' : 'Haz clic para seguir';
+  $('pause').querySelector('h1').textContent = 'PAUSA';
+  $('pausehint').textContent = 'Haz clic para seguir';
   $('pause').style.display = 'flex';
 }
 function unpause() { G.paused = false; $('pause').style.display = 'none'; clock.getDelta(); }
@@ -38,19 +37,18 @@ function unpause() { G.paused = false; $('pause').style.display = 'none'; clock.
 $('pause').addEventListener('click', () => tryResume());
 function tryResume() {
   if (!canLock) return unpause();
-  lock().then(ok => { if (ok || locked) unpause(); else $('pausehint').textContent = 'El navegador tarda un segundo en dejar atrapar el ratón. Espera un momento y vuelve a hacer clic.'; });
+  unpause(); lock();   // seguir SIEMPRE, aunque el navegador no deje atrapar el ratón todavía
 }
 addEventListener('mousedown', e => {
   if (G.state !== 'play' || G.paused) return;
-  if (!locked) { lock(); return; }
+  if (!locked) lock();   // reintenta atraparlo, pero el clic sirve igual
   if (G.cams && !G.panel && e.button === 0) setCam((G.cam + 1) % secCams.length);   // en las cámaras: clic = siguiente
   if (G.cams && !G.panel && e.button === 2) setCam((G.cam + secCams.length - 1) % secCams.length);
 });
 addEventListener('contextmenu', e => { if (G.state === 'play') e.preventDefault(); });
-// La cámara gira con el ratón SOLO si está atrapado (si el navegador no sabe atraparlo, gira igual)
+// La cámara gira con el ratón (atrapado o no: si el navegador no deja atraparlo, se juega igual)
 addEventListener('mousemove', e => {
   if (G.state !== 'play' || G.paused || G.cams || G.panel === 'cables') return;
-  if (canLock && !locked) return;
   const mx = Math.max(-120, Math.min(120, e.movementX || 0)), my = Math.max(-120, Math.min(120, e.movementY || 0)); // evita saltos raros
   G.yaw -= mx * 0.0022; G.pitch = Math.max(-1.3, Math.min(1.3, G.pitch - my * 0.0022));
 });
@@ -58,8 +56,7 @@ addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 $('startbtn').onclick = () => {
   $('title').style.display = 'none'; $('hud').style.display = 'block';
   initAudio(); G.state = 'play';
-  // si el navegador no deja atrapar el ratón a la primera, el turno espera a que hagas clic
-  lock().then(ok => { if (!ok && canLock && !locked && !MUTE) gate(true); });
+  lock();   // intenta atrapar el ratón; si no puede, se juega igual y lo reintenta con cada clic
   const callWhenReady = () => { if (G.paused) return setTimeout(callWhenReady, 300); startCall(); }; // la llamada empieza cuando ya estás jugando
   setTimeout(callWhenReady, 1200);
 };
