@@ -93,3 +93,15 @@ Guarda cada frase como mp3 en la carpeta `voces/` con el nombre exacto. Las que 
 | `repair_ok.mp3` | Lumi | ¡Uno menos! |
 | `final_ready.mp3` | Lumi | ¡El escenario está listo! Ahora solo tenemos que llegar a las seis... |
 | `final_start.mp3` | Lumi | ¡Son las seis! ¡Canta conmigo! ¡AHORA! |
+
+## 🗂️ Cómo está organizado el código
+Como en el juego del vaquero, el juego está repartido en archivos pequeños:
+- `index.html`: las pantallas (menú, HUD, paneles) y la lista de archivos que se cargan, en orden.
+- `css/estilo.css`: todos los estilos.
+- `js/config.js`: ajustes, noches, monstruos de cada noche y guardado.
+- `js/mapa/`: oficina, pasillo, mantenimiento, escenario y zonas por donde se puede andar.
+- `js/modelos/`: Lumi y el fan.
+- `js/audio/`: la canción, los instrumentos y los efectos de sonido.
+- `js/minijuegos/`: cables, fusibles y ritmo.
+- `js/monstruos/`: un archivo por monstruo.
+- `js/entrada.js`: ratón y teclado · `js/bucle.js`: lo que pasa en cada fotograma.
