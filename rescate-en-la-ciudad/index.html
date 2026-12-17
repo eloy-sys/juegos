@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Escalón 5 - ¡El rescate!</title>
+<meta name="claude:search" content="Un juego de aventuras en 3D para principiantes: eliges tu personaje y a tu mejor amigo o amiga, que se ha perdido en la ciudad. Los perros, gatos, palomas y conejos te dan cinco pistas que llevan a la torre más alta, donde le rescatas entre confeti y sale una pantalla de victoria con tu tiempo. Se mueve con W A S D con la cámara detrás. Quinto paso del juego.">
+<style>
+  body { margin: 0; overflow: hidden; font-family: sans-serif; }
+  #ayuda {
+    position: absolute; top: 10px; left: 10px; padding: 10px 14px;
+    background: rgba(0,0,0,0.5); color: white; border-radius: 10px;
+  }
+  #carga { position: absolute; inset: 0; display: grid; place-items: center;
+           background: #87ceeb; color: #13242e; font: 20px sans-serif; z-index: 10; }
+
+  /* 👦👧 NUEVO: la pantalla para elegir */
+  #menu {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 24px;
+    background: rgba(0, 0, 0, 0.35); color: white; text-align: center;
+  }
+  #menu h1 { margin: 0; font-size: 44px; text-shadow: 0 3px 8px rgba(0,0,0,0.5); }
+  #menu .botones { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+  #menu .grupo { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
+  #menu h2 { width: 100%; margin: 0; font-size: 28px; text-shadow: 0 2px 6px rgba(0,0,0,0.5); }
+  #menu button {
+    width: 140px; padding: 16px 8px; border: 0; border-radius: 20px;
+    font-size: 20px; font-weight: bold; color: white; cursor: pointer;
+    box-shadow: 0 6px 0 rgba(0,0,0,0.3); transition: transform 0.1s;
+  }
+  #menu button span { display: block; font-size: 56px; }
+  #menu button:hover { transform: scale(1.08); }
+  .rosa { background: #e91e63; }
+  .azul { background: #1e88e5; }
+  #ayuda { display: none; }
+
+  /* 🔍 NUEVO: pistas y mensajes */
+  #pistas {
+    position: absolute; top: 10px; right: 10px; padding: 10px 16px; display: none;
+    background: rgba(0,0,0,0.55); color: white; border-radius: 10px; font-size: 20px;
+  }
+  #mensaje {
+    position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+    width: min(560px, 90vw); padding: 16px 20px; display: none;
+    background: white; color: #222; border-radius: 16px; font-size: 19px; line-height: 1.4;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  }
+  #mensaje b { color: #e91e63; }
+
+  /* 🏆 NUEVO: la pantalla de victoria */
+  #victoria {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, 0.45); z-index: 5;
+  }
+  #victoria .caja {
+    background: white; color: #222; border-radius: 24px; padding: 28px 32px;
+    text-align: center; width: min(460px, 90vw); box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  #victoria .copa { font-size: 80px; line-height: 1; }
+  #victoria h1 { margin: 10px 0; color: #e91e63; font-size: 32px; }
+  #victoria p { font-size: 18px; margin: 8px 0; }
+  #victoria button {
+    margin: 12px 6px 0; padding: 12px 20px; border: 0; border-radius: 14px;
+    font-size: 18px; font-weight: bold; color: white; cursor: pointer; background: #1e88e5;
+  }
+  #victoria #otraVez { background: #e91e63; }
+</style>
+</head>
+<body>
+<div id="carga">Construyendo la ciudad…</div>
+
+<div id="menu">
+  <h1>¡Rescate en la ciudad!</h1>
+  <p style="margin:-14px 0 0; font-style:italic; opacity:0.9">Un juego de Luna ⭐</p>
+  <!-- 👫 NUEVO: segunda pantalla, elegir a tu mejor amigo o amiga -->
+  <div id="paso2" hidden>
+    <p>Tu mejor amigo o amiga se ha perdido por la ciudad. ¿Quién es?</p>
+    <div class="botones">
+      <div class="grupo">
+        <button id="botonAmiga" class="rosa"><span>👧</span><b id="nombreAmigaBoton"></b></button>
+        <button id="botonAmigo" class="azul"><span>👦</span><b id="nombreAmigoBoton"></b></button>
+      </div>
+    </div>
+  </div>
+  <div id="paso1">
+  <p>¿Con quién quieres jugar?</p>
+  <div class="botones">
+    <div class="grupo">
+      <h2>Chica</h2>
+      <button id="botonChica" class="rosa"><span>👧</span>Cajitas</button>
+      <button id="botonChicaReal" class="rosa"><span>👩</span>Realista</button>
+    </div>
+    <div class="grupo">
+      <h2>Chico</h2>
+      <button id="botonChico" class="azul"><span>👦</span>Cajitas</button>
+      <button id="botonChicoReal" class="azul"><span>🧑</span>Realista</button>
+    </div>
+  </div>
+  </div>
+</div>
+
+<!-- 🔍 NUEVO: el contador de pistas y la caja de mensajes -->
+<div id="pistas"></div>
+<div id="mensaje"></div>
+
+<!-- 🏆 NUEVO: la pantalla de victoria -->
+<div id="victoria">
+  <div class="caja">
+    <div class="copa">🏆</div>
+    <h1 id="tituloVictoria">¡Lo has conseguido!</h1>
+    <p>Has encontrado las 5 pistas y ahora estáis juntos otra vez. 💖</p>
+    <p id="tiempo"></p>
+    <button id="otraVez">🔄 Jugar otra vez</button>
+    <button id="seguir">🚶 Seguir paseando</button>
+  </div>
+</div>
+
+<div id="ayuda">
+  🎮 <b>W</b> = adelante · <b>S</b> = atrás · <b>A</b> = girar izquierda · <b>D</b> = girar derecha
+  <br><small>(también con las flechas ⬆️⬇️⬅️➡️ · si no se mueve, haz clic en el juego)</small>
+</div>
+
+<script>
+  // 🐛 Si algo sale mal, lo escribimos en la pantalla para saber qué pasa
+  function avisar(texto) {
+    const c = document.getElementById("carga");
+    if (!c) {   // si el juego ya había empezado, lo enseñamos arriba en rojo
+      const b = document.createElement("div");
+      b.style.cssText = "position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:20;" +
+        "background:#c62828;color:white;padding:10px 16px;border-radius:10px;font:16px sans-serif";
+      b.textContent = "🐛 ¡Un bug! Cuéntaselo a Claude: " + texto;
+      document.body.appendChild(b);
+      return;
+    }
+    c.innerHTML ="<div style='text-align:center'>🐛 ¡Un bug! Cuéntaselo a Claude:<br><small>" +
+      String(texto).replace(/</g, "&lt;") + "</small></div>";
+  }
+  addEventListener("error", e => avisar(e.message || "No se pudo cargar la herramienta 3D"), true);
+  addEventListener("unhandledrejection", e => avisar(e.reason));
+  setTimeout(() => {
+    if (document.getElementById("carga")) avisar("Tarda mucho en cargar. Prueba a recargar la página.");
+  }, 15000);
+</script>
+
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from "three";
+
+// =====================================================
+//  🎨 ¡CAMBIA ESTAS COSAS PARA HACER EL JUEGO TUYO! 🎨
+// =====================================================
+// 👧 NUEVO: cómo es la chica
+let chica = {
+  camiseta: "#e91e63",
+  pantalon: "#3f51b5",
+  piel:     "#f1c27d",
+  pelo:     "#6d4c41",
+  peloLargo: true       // true = pelo largo, false = pelo corto
+};
+
+// 👦 NUEVO: cómo es el chico
+let chico = {
+  camiseta: "#1e88e5",
+  pantalon: "#424242",
+  piel:     "#f1c27d",
+  pelo:     "#3e2723",
+  peloLargo: false
+};
+
+// 👩 NUEVO: la chica REALISTA
+let chicaRealista = {
+  estilo:   "realista",
+  camiseta: "#9575cd",   // jersey lila
+  pantalon: "#3b5b8a",   // vaqueros
+  zapatos:  "#f5f5f5",   // zapatillas blancas
+  piel:     "#e8b98f",
+  pelo:     "#5d4037",
+  peloLargo: true
+};
+
+// 🧑 NUEVO: el chico REALISTA
+let chicoRealista = {
+  estilo:   "realista",
+  camiseta: "#546e7a",   // camiseta gris azulada
+  pantalon: "#2f4a6d",   // vaqueros
+  zapatos:  "#212121",   // zapatillas negras
+  piel:     "#e8b98f",
+  pelo:     "#2b1d14",
+  peloLargo: false
+};
+
+// 👫 NUEVO: los nombres de tu mejor amiga o amigo
+let nombreAmiga = "Sofía";
+let nombreAmigo = "Leo";
+
+// 🔍 NUEVO: la LISTA de pistas (¡en orden!)
+// animal: "perro", "gato", "paloma" o "conejo"
+// x, z: dónde está en la ciudad.   {nombre} se cambia por el nombre de tu amigo
+let pistas = [
+  { animal: "perro",  x: 8,   z: 2,
+    texto: "¡Guau! Esta mañana vi a <b>{nombre}</b> jugando en el parque. Luego se fue por las calles… ¡Pregúntale al gato!" },
+  { animal: "gato",   x: -8,  z: 18,
+    texto: "¡Miau! <b>{nombre}</b> pasó por aquí buscando el camino a casa. Parecía un poco triste. La paloma lo ve todo desde el cielo…" },
+  { animal: "paloma", x: 24,  z: -14,
+    texto: "¡Cucurrú! Desde el cielo vi a <b>{nombre}</b> girar por esta calle. ¡Se le cayó una pulsera! Un conejito la recogió." },
+  { animal: "conejo", x: -18, z: -24,
+    texto: "¡Hola! Tengo la pulsera de <b>{nombre}</b>. Me preguntó por el camino, pero yo solo sé saltar. Habla con el último gato." },
+  { animal: "gato",   x: 40,  z: 26,
+    texto: "¡Miau! ¡Yo sé dónde está <b>{nombre}</b>! Al lado de un edificio muy, muy alto. ¡Corre a rescatarle!" }
+];
+
+let cuantosAnimalesPaseando = 10;   // animales que pasean por la ciudad
+
+// 🏢 NUEVO: la torre más alta, donde está escondido tu amigo o amiga
+let alturaTorre = 48;
+let colorTorre  = "#8d6e63";
+
+// 👫 NUEVO: cómo son tu amiga y tu amigo (al que hay que rescatar)
+let amiga = {
+  estilo:   "realista",
+  camiseta: "#ffb300",   // jersey amarillo
+  pantalon: "#6d4c41",
+  zapatos:  "#e53935",   // zapatillas rojas
+  piel:     "#c68642",
+  pelo:     "#1b1b1b",
+  peloLargo: true
+};
+let amigo = {
+  estilo:   "realista",
+  camiseta: "#43a047",   // camiseta verde
+  pantalon: "#37474f",
+  zapatos:  "#ffffff",
+  piel:     "#f1c27d",
+  pelo:     "#d4a017",   // pelo rubio
+  peloLargo: false
+};
+
+let colorCielo   = "#87ceeb";
+let velocidad     = 0.2;
+let velocidadGiro = 0.05;
+
+// 🏙️ NUEVO: la ciudad
+let coloresEdificios = ["#b0a89a", "#d7ccc8", "#9e9e9e", "#a1887f", "#c9b79c", "#90a4ae", "#e0ddd5"];
+// (colores suaves: gris, beige, ladrillo... si los quieres alegres prueba "#ef5350" "#42a5f5")
+let colorAguaFuente = "#4fc3f7";  // 💧 NUEVO: el color del agua de la fuente
+let alturaMinima  = 6;    // el edificio más bajito
+let alturaMaxima  = 25;   // el rascacielos más alto
+let tamanoCiudad  = 4;    // cuántas manzanas hacia cada lado (prueba 2 o 6)
+// =====================================================
+
+
+// ---------- 1. El mundo ----------
+const escena = new THREE.Scene();
+escena.background = new THREE.Color(colorCielo);
+escena.fog = new THREE.Fog(colorCielo, 40, 120);  // niebla a lo lejos
+
+const camara = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+
+const pintor = new THREE.WebGLRenderer({ antialias: true });
+pintor.setSize(innerWidth, innerHeight);
+document.body.appendChild(pintor.domElement);
+document.getElementById("carga").remove();
+
+escena.add(new THREE.AmbientLight("white", 0.6));
+const sol = new THREE.DirectionalLight("white", 1);
+sol.position.set(20, 40, 10);
+escena.add(sol);
+
+function cajita(ancho, alto, fondo, color) {
+  return new THREE.Mesh(
+    new THREE.BoxGeometry(ancho, alto, fondo),
+    new THREE.MeshLambertMaterial({ color: color })
+  );
+}
+
+// el suelo es la carretera (gris)
+const carretera = new THREE.Mesh(
+  new THREE.PlaneGeometry(400, 400),
+  new THREE.MeshLambertMaterial({ color: "#555555" })
+);
+carretera.rotation.x = -Math.PI / 2;
+escena.add(carretera);
+
+
+// ---------- 2. 🏙️ La ciudad ----------
+
+// Dibuja una pared con ventanitas amarillas (como un cuadro)
+function paredConVentanas(color) {
+  const lienzo = document.createElement("canvas");
+  lienzo.width = 64; lienzo.height = 64;
+  const d = lienzo.getContext("2d");
+  d.fillStyle = color;
+  d.fillRect(0, 0, 64, 64);
+  d.fillStyle = "#fff59d";             // color de las ventanas
+  d.fillRect(10, 12, 16, 18);
+  d.fillRect(38, 12, 16, 18);
+  const textura = new THREE.CanvasTexture(lienzo);
+  textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
+  textura.colorSpace = THREE.SRGBColorSpace;
+  return textura;
+}
+
+const edificios = [];   // aquí guardamos todos los edificios para los choques
+const manzana = 16;     // cada manzana mide 16 (edificio + acera + calle)
+const torre = (tamanoCiudad - 1) * manzana;   // 🏢 dónde está la torre más alta
+
+for (let fila = -tamanoCiudad; fila <= tamanoCiudad; fila++) {
+  for (let col = -tamanoCiudad; col <= tamanoCiudad; col++) {
+    const x = col * manzana;
+    const z = fila * manzana;
+
+    // la acera (gris clarito)
+    const acera = cajita(12, 0.2, 12, "#bdbdbd");
+    acera.position.set(x, 0.1, z);
+    escena.add(acera);
+
+    // en el centro hay un parque en vez de un edificio
+    if (fila === 0 && col === 0) {
+      const cesped = cajita(11, 0.3, 11, "#7cb342");
+      cesped.position.set(x, 0.15, z);
+      escena.add(cesped);
+      continue;   // salta al siguiente, ¡aquí no hay edificio!
+    }
+
+    // un edificio con color y altura al azar
+    let alto  = alturaMinima + Math.random() * (alturaMaxima - alturaMinima);
+    let color = coloresEdificios[Math.floor(Math.random() * coloresEdificios.length)];
+
+    // 🏢 SI es la manzana de la torre, ¡hacemos el edificio más alto de todos!
+    if (x === torre && z === torre) {
+      alto = alturaTorre;
+      color = colorTorre;
+    }
+    const ancho = 9;
+    const textura = paredConVentanas(color);
+    textura.repeat.set(3, Math.round(alto / 3));
+    const edificio = new THREE.Mesh(
+      new THREE.BoxGeometry(ancho, alto, ancho),
+      new THREE.MeshLambertMaterial({ map: textura })
+    );
+    edificio.position.set(x, alto / 2, z);
+    escena.add(edificio);
+
+    edificios.push({ x: x, z: z, medio: ancho / 2 });
+  }
+}
+
+
+// ---------- ⛲ La fuente del parque ----------
+function cilindro(radio, alto, color) {
+  return new THREE.Mesh(
+    new THREE.CylinderGeometry(radio, radio, alto, 32),   // 32 lados = casi redondo
+    new THREE.MeshLambertMaterial({ color: color })
+  );
+}
+
+const piedra = "#cfc8bc";
+
+const pila = cilindro(2.5, 0.8, piedra);          // la pila grande de abajo
+pila.position.y = 0.7;
+const aguaAbajo = cilindro(2.2, 0.1, colorAguaFuente);
+aguaAbajo.position.y = 1.05;
+const columna = cilindro(0.35, 2, piedra);        // el palo del centro
+columna.position.y = 2;
+const platito = cilindro(1.1, 0.3, piedra);       // el platito de arriba
+platito.position.y = 3;
+const aguaArriba = cilindro(0.9, 0.1, colorAguaFuente);
+aguaArriba.position.y = 3.16;
+escena.add(pila, aguaAbajo, columna, platito, aguaArriba);
+
+// la fuente también es un obstáculo: ¡no te puedes meter dentro!
+edificios.push({ x: 0, z: 0, medio: 2.5 });
+
+// 💧 gotitas de agua que saltan
+const gotas = [];
+for (let i = 0; i < 40; i++) {
+  const gota = new THREE.Mesh(
+    new THREE.SphereGeometry(0.08, 6, 6),
+    new THREE.MeshLambertMaterial({ color: colorAguaFuente })
+  );
+  gota.vida = Math.random();    // cada gota empieza en un momento distinto
+  gota.angulo = Math.random() * Math.PI * 2;
+  escena.add(gota);
+  gotas.push(gota);
+}
+
+function moverGotas() {
+  for (let g of gotas) {
+    g.vida += 0.015;
+    if (g.vida > 1) {            // la gota ya cayó: vuelve a salir
+      g.vida = 0;
+      g.angulo = Math.random() * Math.PI * 2;
+    }
+    const lejos = g.vida * 1.8;                  // se aleja del centro
+    g.position.x = Math.sin(g.angulo) * lejos;
+    g.position.z = Math.cos(g.angulo) * lejos;
+    g.position.y = 3.3 + g.vida * 3 - g.vida * g.vida * 5;   // sube y baja
+  }
+}
+
+
+// ---------- 3. El personaje ----------
+// Al principio no hay personaje (null = nada), ¡todavía no lo has elegido!
+let personaje = null;
+let piernaIzq, piernaDer, brazoIzq, brazoDer;
+
+// Esta función construye el personaje con los colores que le digamos
+function crearPersonaje(como) {
+  personaje = new THREE.Group();
+
+  // SI la skin es realista, usamos la otra función
+  let partes;
+  if (como.estilo === "realista") partes = crearRealista(como, personaje);
+  else partes = crearCajitas(como, personaje);
+  piernaIzq = partes.piernaIzq;
+  piernaDer = partes.piernaDer;
+  brazoIzq  = partes.brazoIzq;
+  brazoDer  = partes.brazoDer;
+
+  personaje.position.y = 0.3;   // de pie encima del parque
+  personaje.position.z = -4.5;  // empieza delante de la fuente, mirándola
+  escena.add(personaje);
+}
+
+// ---------- 🧑 Personaje REALISTA (con formas redondas) ----------
+function material(color) {
+  return new THREE.MeshStandardMaterial({ color: color, roughness: 0.8 });
+}
+function bola(radio, color) {                       // una esfera
+  return new THREE.Mesh(new THREE.SphereGeometry(radio, 24, 16), material(color));
+}
+function capsula(radio, largo, color) {             // como una pastilla alargada
+  return new THREE.Mesh(new THREE.CapsuleGeometry(radio, largo, 8, 16), material(color));
+}
+function tubo(radioArriba, radioAbajo, alto, color) { // un cilindro
+  return new THREE.Mesh(new THREE.CylinderGeometry(radioArriba, radioAbajo, alto, 24), material(color));
+}
+
+// Un brazo o una pierna: el "grupo" está en el hombro o la cadera,
+// así al moverse gira desde ahí, ¡como un brazo de verdad!
+function brazo(lado, como) {
+  const g = new THREE.Group();
+  g.position.set(lado * 0.47, 2.45, 0);
+  const manga = tubo(0.13, 0.12, 0.4, como.camiseta);  // la manga
+  manga.position.y = -0.18;
+  const piel = capsula(0.09, 0.75, como.piel);        // el brazo
+  piel.position.y = -0.55;
+  const mano = bola(0.1, como.piel);                  // la mano
+  mano.position.y = -1.02;
+  g.add(manga, piel, mano);
+  return g;
+}
+function pierna(lado, como) {
+  const g = new THREE.Group();
+  g.position.set(lado * 0.17, 1.5, 0);
+  const pantalon = capsula(0.15, 1.1, como.pantalon);
+  pantalon.position.y = -0.7;
+  const zapato = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.44), material(como.zapatos));
+  zapato.position.set(0, -1.42, 0.07);
+  g.add(pantalon, zapato);
+  return g;
+}
+
+function crearRealista(como, g) {
+  const piernaIzq = pierna(-1, como);
+  const piernaDer = pierna(1, como);
+  const brazoIzq  = brazo(-1, como);
+  const brazoDer  = brazo(1, como);
+
+  const cuerpo = tubo(0.4, 0.3, 1.05, como.camiseta);   // más ancho arriba (hombros)
+  cuerpo.position.y = 2.02;
+  cuerpo.scale.z = 0.6;                                 // un poco aplastado
+  const cadera = tubo(0.3, 0.32, 0.25, como.pantalon);
+  cadera.position.y = 1.5;
+  cadera.scale.z = 0.65;
+  const cuello = tubo(0.1, 0.11, 0.2, como.piel);
+  cuello.position.y = 2.62;
+
+  // la cabeza y la cara
+  const cabeza = bola(0.3, como.piel);
+  cabeza.position.y = 3.0;
+  cabeza.scale.y = 1.12;
+  const ojoIzq = bola(0.04, "#2b2b2b");  ojoIzq.position.set(-0.1, 3.04, 0.27);
+  const ojoDer = bola(0.04, "#2b2b2b");  ojoDer.position.set( 0.1, 3.04, 0.27);
+  const ceja = new THREE.BoxGeometry(0.12, 0.025, 0.02);
+  const cejaIzq = new THREE.Mesh(ceja, material(como.pelo)); cejaIzq.position.set(-0.1, 3.12, 0.28);
+  const cejaDer = new THREE.Mesh(ceja, material(como.pelo)); cejaDer.position.set( 0.1, 3.12, 0.28);
+  const nariz = bola(0.04, como.piel);   nariz.position.set(0, 2.97, 0.31);
+  const boca = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.02), material("#b5534f"));
+  boca.position.set(0, 2.87, 0.28);
+
+  // el pelo: media esfera encima de la cabeza
+  const pelo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.32, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    material(como.pelo)
+  );
+  pelo.position.set(0, 3.05, -0.02);
+  pelo.scale.y = 1.1;
+
+  g.add(piernaIzq, piernaDer, brazoIzq, brazoDer, cuerpo, cadera, cuello,
+                cabeza, ojoIzq, ojoDer, cejaIzq, cejaDer, nariz, boca, pelo);
+
+  // SI tiene el pelo largo, una melena por detrás hasta los hombros
+  if (como.peloLargo) {
+    const melena = capsula(0.25, 0.55, como.pelo);
+    melena.position.set(0, 2.75, -0.15);
+    melena.scale.z = 0.7;
+    g.add(melena);
+  }
+  return { piernaIzq, piernaDer, brazoIzq, brazoDer };   // devolvemos los brazos y piernas para moverlos
+}
+
+// ---------- 🟥 Personaje de CAJITAS (el de antes) ----------
+function crearCajitas(como, g) {
+  const piernaIzq = cajita(0.4, 1, 0.4, como.pantalon);
+  piernaIzq.position.set(-0.25, 0.5, 0);
+  const piernaDer = cajita(0.4, 1, 0.4, como.pantalon);
+  piernaDer.position.set(0.25, 0.5, 0);
+  const cuerpo = cajita(1, 1.2, 0.6, como.camiseta);
+  cuerpo.position.y = 1.6;
+  const brazoIzq = cajita(0.3, 1.1, 0.3, como.camiseta);
+  brazoIzq.position.set(-0.68, 1.6, 0);
+  const brazoDer = cajita(0.3, 1.1, 0.3, como.camiseta);
+  brazoDer.position.set(0.68, 1.6, 0);
+  const cabeza = cajita(0.7, 0.7, 0.7, como.piel);
+  cabeza.position.y = 2.6;
+  const pelo = cajita(0.75, 0.25, 0.75, como.pelo);
+  pelo.position.y = 3.0;
+  g.add(piernaIzq, piernaDer, cuerpo, brazoIzq, brazoDer, cabeza, pelo);
+
+  // SI tiene el pelo largo, le ponemos una melena por detrás
+  if (como.peloLargo) {
+    const melena = cajita(0.75, 1.0, 0.2, como.pelo);
+    melena.position.set(0, 2.5, -0.3);
+    g.add(melena);
+  }
+  return { piernaIzq, piernaDer, brazoIzq, brazoDer };
+}
+
+// 🖱️ Los botones del menú
+let skinElegida = null;
+let nombre = "";      // el nombre de tu amigo o amiga
+
+// Paso 1: eliges tu skin y pasamos a la segunda pantalla
+function elegirSkin(como) {
+  skinElegida = como;
+  document.getElementById("paso1").hidden = true;
+  document.getElementById("paso2").hidden = false;
+}
+// Paso 2: eliges a tu amigo o amiga y ¡a jugar!
+function empezar(nombreElegido, comoEsAmigo) {
+  nombre = nombreElegido;
+  crearPersonaje(skinElegida);
+  crearAmigo(comoEsAmigo);          // 👫 tu amigo o amiga se esconde en la ciudad
+  tiempoInicio = performance.now(); // ⏱️ empezamos a contar el tiempo
+  document.getElementById("menu").remove();
+  document.getElementById("ayuda").style.display = "block";
+  document.getElementById("pistas").style.display = "block";
+  prestarAtencion();   // ⌨️ ¡para que funcionen las teclas!
+  actualizarContador();
+  enseñarMensaje("🐶 <b>" + nombre + "</b> se ha perdido. ¡Busca la luz amarilla y habla con los animales para encontrar pistas!");
+  setTimeout(() => { if (!cercaDe) esconderMensaje(); }, 6000);
+}
+document.getElementById("nombreAmigaBoton").textContent = nombreAmiga;
+document.getElementById("nombreAmigoBoton").textContent = nombreAmigo;
+document.getElementById("botonChica").onclick = () => elegirSkin(chica);
+document.getElementById("botonChico").onclick = () => elegirSkin(chico);
+document.getElementById("botonChicaReal").onclick = () => elegirSkin(chicaRealista);
+document.getElementById("botonChicoReal").onclick = () => elegirSkin(chicoRealista);
+document.getElementById("botonAmiga").onclick = () => empezar(nombreAmiga, amiga);
+document.getElementById("botonAmigo").onclick = () => empezar(nombreAmigo, amigo);
+
+
+// ---------- 🐶🐱🐦🐰 Los animales ----------
+// Cada función construye un animal mirando hacia delante (+z)
+function perro() {
+  const a = new THREE.Group();
+  const marron = "#a0703c";
+  const cuerpo = cajita(0.5, 0.45, 1.0, marron);   cuerpo.position.y = 0.6;
+  const cabeza = cajita(0.4, 0.4, 0.45, marron);   cabeza.position.set(0, 0.95, 0.6);
+  const hocico = cajita(0.22, 0.18, 0.2, "#7a5230"); hocico.position.set(0, 0.88, 0.88);
+  const nariz = cajita(0.08, 0.06, 0.05, "#222");  nariz.position.set(0, 0.95, 0.99);
+  const orejaI = cajita(0.1, 0.25, 0.15, "#5d4037"); orejaI.position.set(-0.22, 1.0, 0.55);
+  const orejaD = cajita(0.1, 0.25, 0.15, "#5d4037"); orejaD.position.set( 0.22, 1.0, 0.55);
+  const cola = cajita(0.08, 0.08, 0.4, marron);    cola.position.set(0, 0.85, -0.6); cola.rotation.x = 0.7;
+  a.add(cuerpo, cabeza, hocico, nariz, orejaI, orejaD, cola);
+  for (const [x, z] of [[-0.18, 0.35], [0.18, 0.35], [-0.18, -0.35], [0.18, -0.35]]) {
+    const pata = cajita(0.13, 0.4, 0.13, marron); pata.position.set(x, 0.2, z); a.add(pata);
+  }
+  a.cola = cola;
+  return a;
+}
+
+function gato() {
+  const a = new THREE.Group();
+  const naranja = "#f0a04b";
+  const cuerpo = cajita(0.35, 0.32, 0.7, naranja);  cuerpo.position.y = 0.4;
+  const cabeza = cajita(0.34, 0.3, 0.3, naranja);   cabeza.position.set(0, 0.68, 0.4);
+  const orejaGeo = new THREE.ConeGeometry(0.07, 0.15, 4);
+  const orejaI = new THREE.Mesh(orejaGeo, material(naranja)); orejaI.position.set(-0.1, 0.9, 0.4);
+  const orejaD = new THREE.Mesh(orejaGeo, material(naranja)); orejaD.position.set( 0.1, 0.9, 0.4);
+  const ojoI = cajita(0.05, 0.05, 0.02, "#2e7d32"); ojoI.position.set(-0.08, 0.72, 0.56);
+  const ojoD = cajita(0.05, 0.05, 0.02, "#2e7d32"); ojoD.position.set( 0.08, 0.72, 0.56);
+  const cola = cajita(0.06, 0.5, 0.06, naranja);    cola.position.set(0, 0.7, -0.38); cola.rotation.x = -0.3;
+  a.add(cuerpo, cabeza, orejaI, orejaD, ojoI, ojoD, cola);
+  for (const [x, z] of [[-0.11, 0.25], [0.11, 0.25], [-0.11, -0.25], [0.11, -0.25]]) {
+    const pata = cajita(0.08, 0.25, 0.08, naranja); pata.position.set(x, 0.12, z); a.add(pata);
+  }
+  a.cola = cola;
+  return a;
+}
+
+function paloma() {
+  const a = new THREE.Group();
+  const cuerpo = bola(0.22, "#9e9e9e");    cuerpo.position.y = 0.3; cuerpo.scale.set(0.8, 0.8, 1.2);
+  const cabeza = bola(0.12, "#78909c");    cabeza.position.set(0, 0.5, 0.2);
+  const pico = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.1, 6), material("#ffb74d"));
+  pico.rotation.x = Math.PI / 2;           pico.position.set(0, 0.5, 0.34);
+  const cola = cajita(0.16, 0.04, 0.2, "#757575"); cola.position.set(0, 0.32, -0.3);
+  const patas = cajita(0.12, 0.12, 0.03, "#e57373"); patas.position.y = 0.06;
+  a.add(cuerpo, cabeza, pico, cola, patas);
+  a.cabeza = cabeza;
+  return a;
+}
+
+function conejo() {
+  const a = new THREE.Group();
+  const blanco = "#f5f5f5";
+  const cuerpo = bola(0.28, blanco);    cuerpo.position.y = 0.3; cuerpo.scale.set(1, 0.9, 1.2);
+  const cabeza = bola(0.17, blanco);    cabeza.position.set(0, 0.55, 0.25);
+  const orejaI = capsula(0.045, 0.3, blanco); orejaI.position.set(-0.07, 0.85, 0.22);
+  const orejaD = capsula(0.045, 0.3, blanco); orejaD.position.set( 0.07, 0.85, 0.22);
+  const nariz = bola(0.03, "#f48fb1");  nariz.position.set(0, 0.55, 0.42);
+  const colita = bola(0.08, blanco);    colita.position.set(0, 0.32, -0.33);
+  a.add(cuerpo, cabeza, orejaI, orejaD, nariz, colita);
+  return a;
+}
+
+const fabricas = { perro: perro, gato: gato, paloma: paloma, conejo: conejo };
+const sonidos  = { perro: "🐶 ¡Guau guau!", gato: "🐱 ¡Miau!", paloma: "🐦 ¡Cucurrú!", conejo: "🐰 *salta feliz*" };
+const velocidades = { perro: 0.05, gato: 0.035, paloma: 0.02, conejo: 0.045 };
+
+// Los animales que pasean
+const paseantes = [];
+const tipos = Object.keys(fabricas);
+for (let i = 0; i < cuantosAnimalesPaseando; i++) {
+  const tipo = tipos[i % tipos.length];
+  const a = fabricas[tipo]();
+  a.tipo = tipo;
+  // empieza en una calle al azar (las calles están en 8, 24, 40...)
+  const calle = (Math.floor(Math.random() * 8) - 4) * 16 + 8;
+  const otro  = (Math.random() - 0.5) * 120;
+  if (Math.random() < 0.5) a.position.set(calle, 0, otro);
+  else a.position.set(otro, 0, calle);
+  a.rotation.y = Math.random() * Math.PI * 2;
+  escena.add(a);
+  paseantes.push(a);
+}
+
+// Los animales de las pistas (se quedan quietos esperándote)
+for (const p of pistas) {
+  p.modelo = fabricas[p.animal]();
+  p.modelo.position.set(p.x, 0, p.z);
+  p.modelo.scale.setScalar(1.3);        // un poquito más grandes
+  escena.add(p.modelo);
+  p.encontrada = false;
+}
+
+// ⭐ La luz amarilla que dice dónde está la siguiente pista
+const luz = new THREE.Group();
+const rayo = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.4, 0.4, 40, 16, 1, true),
+  new THREE.MeshBasicMaterial({ color: "#ffeb3b", transparent: true, opacity: 0.3, side: THREE.DoubleSide })
+);
+rayo.position.y = 20;
+const flecha = new THREE.Mesh(new THREE.ConeGeometry(0.35, 0.6, 16), material("#ffeb3b"));
+flecha.rotation.x = Math.PI;   // boca abajo, apuntando al animal
+luz.add(rayo, flecha);
+escena.add(luz);
+
+let pistaActual = 0;   // por qué pista vas (0 = la primera)
+let reloj = 0;
+
+function moverAnimales() {
+  reloj += 0.016;
+
+  for (const a of paseantes) {
+    // andar hacia delante
+    const v = velocidades[a.tipo];
+    const nx = a.position.x + Math.sin(a.rotation.y) * v;
+    const nz = a.position.z + Math.cos(a.rotation.y) * v;
+    // SI choca con algo o se sale de la ciudad, se da la vuelta
+    if (hayEdificio(nx, nz) || Math.abs(nx) > 70 || Math.abs(nz) > 70) {
+      a.rotation.y += Math.PI * (0.7 + Math.random() * 0.6);
+    } else {
+      a.position.x = nx;
+      a.position.z = nz;
+    }
+    // a veces cambia un poquito de dirección
+    if (Math.random() < 0.01) a.rotation.y += (Math.random() - 0.5) * 1.5;
+
+    if (a.tipo === "conejo") a.position.y = Math.abs(Math.sin(reloj * 8)) * 0.35;  // ¡salta!
+    if (a.cola) a.cola.rotation.z = Math.sin(reloj * 10) * 0.5;                    // mueve la cola
+    if (a.cabeza) a.cabeza.position.z = 0.2 + Math.sin(reloj * 12) * 0.05;          // la paloma picotea
+  }
+
+  // los animales de las pistas también mueven la cola
+  for (const p of pistas) {
+    if (p.modelo.cola) p.modelo.cola.rotation.z = Math.sin(reloj * 6) * 0.4;
+  }
+
+  // la luz amarilla flota encima de la pista que toca
+  if (pistaActual < pistas.length) {
+    const p = pistas[pistaActual];
+    luz.visible = true;
+    luz.position.set(p.x, 0, p.z);
+    flecha.position.y = 2.4 + Math.sin(reloj * 4) * 0.25;
+  } else if (amigoModelo && !rescatado) {
+    // 👫 ¡ya tienes todas las pistas! la luz va encima de tu amigo o amiga
+    luz.visible = true;
+    luz.position.set(amigoModelo.position.x, 0, amigoModelo.position.z);
+    flecha.position.y = 4.2 + Math.sin(reloj * 4) * 0.25;
+  } else {
+    luz.visible = false;
+  }
+  flecha.rotation.y = reloj * 2;
+}
+
+
+// ---------- 💬 Mensajes y pistas ----------
+function enseñarMensaje(html) {
+  const m = document.getElementById("mensaje");
+  m.innerHTML = html;
+  m.style.display = "block";
+}
+function esconderMensaje() {
+  document.getElementById("mensaje").style.display = "none";
+}
+function actualizarContador() {
+  document.getElementById("pistas").textContent = "🔍 Pistas: " + pistaActual + " / " + pistas.length;
+}
+function distancia(a, b) {
+  return Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z);
+}
+
+let cercaDe = null;   // el animal con el que estás hablando ahora
+
+function mirarAnimales() {
+  let cerca = null;
+  let texto = "";
+
+  // ¿estás cerca de un animal de las pistas?
+  for (let i = 0; i < pistas.length; i++) {
+    const p = pistas[i];
+    if (distancia(personaje, p.modelo) < 3) {
+      // el animal te mira
+      p.modelo.rotation.y = Math.atan2(personaje.position.x - p.x, personaje.position.z - p.z);
+      cerca = p;
+      if (i === pistaActual) {          // SI es la pista que toca, ¡la encuentras!
+        p.encontrada = true;
+        pistaActual = pistaActual + 1;
+        actualizarContador();
+        // SI ya tienes todas las pistas, ¡aparece tu amigo o amiga!
+        if (pistaActual === pistas.length) amigoModelo.visible = true;
+      }
+      if (p.encontrada) texto = p.texto.replaceAll("{nombre}", nombre);
+      else texto = sonidos[p.animal] + " (Todavía no… ¡sigue la luz amarilla!)";
+    }
+  }
+  // ¿o cerca de un animal que pasea?
+  if (!cerca) {
+    for (const a of paseantes) {
+      if (distancia(personaje, a) < 2.2) { cerca = a; texto = sonidos[a.tipo]; }
+    }
+  }
+
+  if (cerca !== cercaDe) {     // SI ha cambiado el animal, cambiamos el mensaje
+    cercaDe = cerca;
+    if (cerca) {
+      if (pistaActual === pistas.length && cerca === pistas[pistas.length - 1]) {
+        texto += "<br><br>🎉 <b>¡Has encontrado las " + pistas.length + " pistas!</b> Busca la torre más alta y sigue la luz amarilla para rescatar a " + nombre + ".";
+      }
+      enseñarMensaje(texto);
+    } else {
+      esconderMensaje();
+    }
+  }
+}
+
+
+// ---------- 🦸 ¡El rescate! ----------
+let amigoModelo = null;   // tu amigo o amiga (todavía no existe)
+let amigoPartes = null;   // sus brazos y piernas
+let rescatado = false;
+let tiempoInicio = 0;
+let tiempoFiesta = 0;
+const confeti = [];
+
+// los botones de la pantalla de victoria
+document.getElementById("otraVez").onclick = () => location.reload();   // empezar de nuevo
+document.getElementById("seguir").onclick = () => {
+  document.getElementById("victoria").style.display = "none";
+  prestarAtencion();   // ⌨️ que vuelvan a funcionar las teclas
+};
+
+function crearAmigo(como) {
+  amigoModelo = new THREE.Group();
+  if (como.estilo === "realista") amigoPartes = crearRealista(como, amigoModelo);
+  else amigoPartes = crearCajitas(como, amigoModelo);
+  amigoModelo.position.set(torre - 8, 0, torre);   // en la calle, al lado de la torre
+  amigoModelo.visible = false;   // escondido hasta que encuentres las 5 pistas
+  escena.add(amigoModelo);
+}
+
+function rescatar() {
+  rescatado = true;
+  enseñarMensaje("💖 <b>" + nombre + "</b>: ¡Gracias por rescatarme! ¡Sabía que vendrías a buscarme!");
+  document.getElementById("pistas").textContent = "🦸 ¡" + nombre + " está a salvo!";
+  amigoPartes.brazoDer.rotation.z = 0;
+
+  // 🎊 confeti de colores
+  const colores = ["#e91e63", "#ffeb3b", "#2196f3", "#4caf50", "#ff9800", "#9c27b0"];
+  for (let i = 0; i < 150; i++) {
+    const trocito = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.2, 0.12),
+      new THREE.MeshBasicMaterial({ color: colores[i % colores.length], side: THREE.DoubleSide })
+    );
+    trocito.position.set(
+      personaje.position.x + (Math.random() - 0.5) * 10,
+      6 + Math.random() * 10,
+      personaje.position.z + (Math.random() - 0.5) * 10
+    );
+    escena.add(trocito);
+    confeti.push(trocito);
+  }
+
+  // ⏱️ cuánto has tardado
+  const segundos = Math.round((performance.now() - tiempoInicio) / 1000);
+  const minutos = Math.floor(segundos / 60);
+  document.getElementById("tiempo").textContent =
+    "⏱️ Has tardado " + minutos + " min y " + (segundos % 60) + " s";
+  document.getElementById("tituloVictoria").textContent = "¡Has rescatado a " + nombre + "!";
+
+  // la pantalla de victoria sale a los 3 segundos
+  setTimeout(() => { document.getElementById("victoria").style.display = "flex"; }, 3000);
+}
+
+function moverAmigo() {
+  if (!amigoModelo || !amigoModelo.visible) return;
+
+  // tu amigo siempre te mira
+  amigoModelo.rotation.y = Math.atan2(personaje.position.x - amigoModelo.position.x,
+                                      personaje.position.z - amigoModelo.position.z);
+  const lejos = distancia(personaje, amigoModelo);
+
+  if (!rescatado) {
+    // 👋 saluda con el brazo pidiendo ayuda
+    amigoPartes.brazoDer.rotation.z = 2.6 + Math.sin(reloj * 8) * 0.3;
+    // SI llegas a su lado, ¡le rescatas!
+    if (lejos < 2.5) rescatar();
+    return;
+  }
+
+  // después del rescate, ¡te sigue a todas partes!
+  tiempoFiesta += 0.016;
+  if (lejos > 2.2) {
+    const v = 0.19;
+    const nx = amigoModelo.position.x + Math.sin(amigoModelo.rotation.y) * v;
+    const nz = amigoModelo.position.z + Math.cos(amigoModelo.rotation.y) * v;
+    if (!hayEdificio(nx, amigoModelo.position.z)) amigoModelo.position.x = nx;
+    if (!hayEdificio(amigoModelo.position.x, nz)) amigoModelo.position.z = nz;
+    const p = Math.sin(reloj * 12) * 0.6;
+    amigoPartes.piernaIzq.rotation.x = p;
+    amigoPartes.piernaDer.rotation.x = -p;
+    amigoPartes.brazoIzq.rotation.z = 0;
+    amigoPartes.brazoDer.rotation.z = 0;
+    amigoModelo.position.y = 0;
+  } else if (tiempoFiesta < 6) {
+    // 🥳 ¡salta de alegría con los brazos arriba!
+    amigoModelo.position.y = Math.abs(Math.sin(reloj * 6)) * 0.6;
+    amigoPartes.brazoIzq.rotation.z = -2.6;
+    amigoPartes.brazoDer.rotation.z = 2.6;
+  } else {
+    amigoModelo.position.y = 0;
+    amigoPartes.brazoIzq.rotation.z = 0;
+    amigoPartes.brazoDer.rotation.z = 0;
+    amigoPartes.piernaIzq.rotation.x = 0;
+    amigoPartes.piernaDer.rotation.x = 0;
+  }
+
+  // 🎊 el confeti cae dando vueltas
+  for (const c of confeti) {
+    if (c.position.y > 0.05) {
+      c.position.y -= 0.04;
+      c.rotation.x += 0.1;
+      c.rotation.z += 0.07;
+    }
+  }
+}
+
+
+// ---------- 4. 🧱 ¿Choca con un edificio? ----------
+// Nos dice "true" (sí) si en ese sitio hay un edificio
+function hayEdificio(x, z) {
+  const grosor = 0.6;   // lo "gordito" que es el personaje
+  for (let e of edificios) {
+    if (Math.abs(x - e.x) < e.medio + grosor &&
+        Math.abs(z - e.z) < e.medio + grosor) {
+      return true;    // ¡pum! hay un edificio
+    }
+  }
+  return false;       // camino libre
+}
+
+
+// ---------- 5. El teclado ----------
+const teclas = {};
+// Cada tecla de verdad (e.code) se convierte en "w", "a", "s" o "d".
+// ¡Así también funcionan las flechas ⬆️⬇️⬅️➡️ y las mayúsculas!
+const nombresTeclas = {
+  KeyW: "w", ArrowUp: "w",
+  KeyS: "s", ArrowDown: "s",
+  KeyA: "a", ArrowLeft: "a",
+  KeyD: "d", ArrowRight: "d"
+};
+function teclaPulsada(e, pulsada) {
+  const t = nombresTeclas[e.code] || e.key.toLowerCase();
+  teclas[t] = pulsada;
+  if (nombresTeclas[e.code]) e.preventDefault();   // que las flechas no muevan la página
+}
+document.addEventListener("keydown", e => teclaPulsada(e, true));
+document.addEventListener("keyup",   e => teclaPulsada(e, false));
+// si cambias de ventana, soltamos todas las teclas
+addEventListener("blur", () => { for (const t in teclas) teclas[t] = false; });
+
+// El juego tiene que estar "atento" (con el foco) para oír el teclado
+pintor.domElement.tabIndex = 0;
+pintor.domElement.style.outline = "none";
+pintor.domElement.addEventListener("pointerdown", () => pintor.domElement.focus());
+function prestarAtencion() {
+  window.focus();
+  pintor.domElement.focus();
+}
+
+
+// ---------- 6. El bucle del juego ----------
+let paso = 0;
+let vueltaCamara = 0;
+
+function jugar() {
+  moverGotas();     // ⛲ el agua de la fuente
+  moverAnimales();  // 🐶 los animales pasean
+
+  // SI todavía no has elegido personaje, la cámara da vueltas a la fuente
+  if (personaje === null) {
+    vueltaCamara += 0.003;
+    camara.position.set(Math.sin(vueltaCamara) * 14, 7, Math.cos(vueltaCamara) * 14);
+    camara.lookAt(0, 2, 0);
+    pintor.render(escena, camara);
+    requestAnimationFrame(jugar);
+    return;   // aquí se para esta vuelta
+  }
+
+  let andando = false;
+
+  if (teclas["a"]) personaje.rotation.y += velocidadGiro;
+  if (teclas["d"]) personaje.rotation.y -= velocidadGiro;
+
+  let mover = 0;
+  if (teclas["w"]) mover = velocidad;
+  if (teclas["s"]) mover = -velocidad;
+
+  if (mover !== 0) {
+    // ¿adónde quiere ir el personaje?
+    const nuevaX = personaje.position.x + Math.sin(personaje.rotation.y) * mover;
+    const nuevaZ = personaje.position.z + Math.cos(personaje.rotation.y) * mover;
+
+    // 🧱 SI no hay edificio ahí, ENTONCES se mueve
+    if (!hayEdificio(nuevaX, personaje.position.z)) personaje.position.x = nuevaX;
+    if (!hayEdificio(personaje.position.x, nuevaZ)) personaje.position.z = nuevaZ;
+    andando = true;
+  }
+
+  mirarAnimales();  // 🔍 ¿hay algún animal cerca?
+  moverAmigo();     // 👫 tu amigo o amiga
+
+  if (andando) paso += 0.2; else paso = 0;
+  piernaIzq.rotation.x =  Math.sin(paso) * 0.6;
+  piernaDer.rotation.x = -Math.sin(paso) * 0.6;
+  brazoIzq.rotation.x  = -Math.sin(paso) * 0.6;
+  brazoDer.rotation.x  =  Math.sin(paso) * 0.6;
+
+  // la cámara detrás, como en Fortnite
+  const distancia = 7;
+  camara.position.x = personaje.position.x - Math.sin(personaje.rotation.y) * distancia;
+  camara.position.z = personaje.position.z - Math.cos(personaje.rotation.y) * distancia;
+  camara.position.y = personaje.position.y + 4;
+  camara.lookAt(personaje.position.x, personaje.position.y + 2, personaje.position.z);
+
+  pintor.render(escena, camara);
+  requestAnimationFrame(jugar);
+}
+
+jugar();
+
+addEventListener("resize", () => {
+  camara.aspect = innerWidth / innerHeight;
+  camara.updateProjectionMatrix();
+  pintor.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
